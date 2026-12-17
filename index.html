@@ -6,7 +6,7 @@
   <title>Inventory Management V.01</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Poppins:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Roboto:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
@@ -66,10 +66,22 @@
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0;
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      font-family: var(--app-font, 'Inter'), system-ui, -apple-system, sans-serif;
       background-color: var(--bg-page);
       color: var(--text-main);
       overflow-x: hidden;
+    }
+
+    /* Pastikan ikon SVG/Lucide di dalam tombol tidak pernah memblokir klik */
+    button svg,
+    button i,
+    [data-action] svg,
+    [data-action] i,
+    [data-dd-trigger] svg,
+    [data-dd-trigger] i,
+    [data-dd-option] svg,
+    [data-dd-option] i {
+      pointer-events: none;
     }
 
     .t-surface { background-color: var(--bg-surface); border-color: var(--border-color); }
@@ -108,6 +120,25 @@
     table.auto-table th,
     table.auto-table td {
       vertical-align: middle;
+    }
+    table.auto-table th.sortable-th {
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    table.auto-table th.sortable-th:hover {
+      background-color: rgba(100, 116, 139, 0.12);
+      color: var(--text-main);
+    }
+    table.auto-table th .sort-ind {
+      display: inline-block;
+      margin-left: 4px;
+      font-size: 10px;
+      opacity: 0.45;
+    }
+    table.auto-table th.sort-active .sort-ind {
+      opacity: 1;
+      color: var(--accent);
     }
     .cell-nowrap {
       white-space: nowrap;
@@ -162,6 +193,30 @@
     ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.55); border-radius: 9999px; }
     ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.8); }
 
+
+    /* Mode Tampilan Paksa Desktop / Mobile */
+    html[data-view="mobile"] body #appRoot > div {
+      max-width: 430px;
+      margin: 0 auto;
+      box-shadow: 0 0 0 1px var(--border-color), 0 20px 50px rgba(0,0,0,0.12);
+      min-height: 100vh;
+    }
+    html[data-view="mobile"] aside { display: none !important; }
+    html[data-view="mobile"] #mobileBottomNav {
+      left: 50% !important;
+      transform: translateX(-50%);
+      max-width: 430px;
+      width: 100%;
+    }
+    html[data-view="desktop"] #appRoot {
+      min-width: 1024px;
+    }
+    html[data-cloud-save="true"] .shadow-xl,
+    html[data-cloud-save="true"] .shadow-2xl,
+    html[data-cloud-save="true"] .shadow-lg {
+      box-shadow: none !important;
+    }
+
     @media print {
       .no-print { display: none !important; }
       body { background: #fff !important; color: #000 !important; }
@@ -198,7 +253,10 @@
         { id: 'returns', label: 'Reject / Return', icon: 'rotate-ccw' },
         { id: 'checker', label: 'Checker Harian', icon: 'clipboard-check' },
         { id: 'pos', label: 'POS & Promo', icon: 'shopping-cart' },
+        { id: 'promos', label: 'Promo Barang', icon: 'percent' },
         { id: 'master', label: 'Master & Harga', icon: 'database' },
+        { id: 'categories', label: 'Master Kategori', icon: 'tags' },
+        { id: 'units', label: 'Satuan & Kemasan', icon: 'package' },
         { id: 'auto', label: 'Fitur Otomatis', icon: 'zap' },
         { id: 'calendar', label: 'Kalender Tracking', icon: 'calendar-days' },
         { id: 'dbinput', label: 'Database Stok', icon: 'table-2' },
@@ -222,9 +280,13 @@
           name: 'Inventory Management V.01',
           icon: 'boxes',
           theme: 'emerald',
+          font: 'Inter',
           adminKeyHash: ''
         },
         users: [],
+        categories: ['Umum', 'Makanan', 'Minuman', 'Elektronik', 'ATK', 'Rumah Tangga'],
+        packUnits: ['Dus', 'Pak', 'Box', 'Karung', 'Bal', 'Rim', 'Botol'],
+        isiUnits: ['Pcs', 'Bungkus', 'Sachet', 'Lembar', 'Unit', 'Kg', 'Liter'],
         items: [],
         transactions: [],
         returns: [],
@@ -241,6 +303,8 @@
           bottomNavHidden: false,
           sidebarCollapsed: false,
           syncRealtime: false,
+          cloudSaveMode: false,
+          viewMode: 'auto',
           lastSyncAt: ''
         },
         meta: {
@@ -259,6 +323,12 @@
         dashCategory: 'SEMUA',
         dashSort: 'name_asc',
         dashSearch: '',
+        masterCategory: 'SEMUA',
+        masterSearch: '',
+        dbCategory: 'SEMUA',
+        dbSearch: '',
+        checkerCategory: 'SEMUA',
+        checkerSearch: '',
         inModeSku: 'auto',
         inItemId: '',
         outItemId: '',
@@ -266,6 +336,7 @@
         retInputMode: 'combo',
         retType: 'REJECT',
         posItemId: '',
+        posUnitMode: 'unit',
         posPromoId: '',
         posCart: [],
         checkerDate: todayISO(),
@@ -315,13 +386,136 @@
         }
         return (h >>> 0).toString(16);
       }
+
+      function isAdmin() {
+        const u = currentUser();
+        return !!(u && u.role === 'admin');
+      }
+      function getAllowedNavItems() {
+        if (isAdmin()) return NAV_ITEMS;
+        const staffAllowed = ['dashboard', 'in', 'out', 'checker'];
+        return NAV_ITEMS.filter(item => staffAllowed.includes(item.id));
+      }
+      function applyVisualSettings() {
+        document.documentElement.setAttribute('data-theme', state.app.theme || 'emerald');
+        const fontName = state.app.font || 'Inter';
+        document.documentElement.style.setProperty('--app-font', `'${fontName}'`);
+        document.documentElement.setAttribute('data-view', state.settings.viewMode || 'auto');
+        document.documentElement.setAttribute('data-cloud-save', state.settings.cloudSaveMode ? 'true' : 'false');
+      }
+      function downloadFile(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      }
+      function toCsv(rows) {
+        if (!rows.length) return '';
+        const keys = Object.keys(rows[0]);
+        const escCsv = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        return [keys.map(escCsv).join(','), ...rows.map(r => keys.map(k => escCsv(r[k])).join(','))].join('\n');
+      }
+      function runExport(dataset, format) {
+        const dateTag = todayISO();
+        let rows = [];
+        let title = '';
+        if (dataset === 'items') {
+          title = 'Master_Barang';
+          rows = state.items.map(it => {
+            const isiPer = Math.max(1, num(it.isiPerKemasan, 1));
+            const packs = Math.floor(num(it.stockPieces) / isiPer);
+            const rem = num(it.stockPieces) % isiPer;
+            return {
+              SKU: it.sku || '',
+              Nama: it.name,
+              Kategori: it.category || 'Umum',
+              Stok_Kemasan: formatStock(num(it.stockPieces), it),
+              Stok_Isi: `${num(it.stockPieces)} ${it.satuanIsi || 'Pcs'}`,
+              Total_Isi: num(it.stockPieces),
+              Isi_Per_Kemasan: isiPer,
+              Batas_Minimal_Kemasan: `${num(it.minPackThreshold, 1)} ${it.satuanKemasan || 'Kemasan'}`,
+              Harga_Per_Kemasan: num(it.sellPricePerPack),
+              Harga_Per_Isi: Math.round(num(it.sellPricePerUnit))
+            };
+          });
+        } else if (dataset === 'transactions') {
+          title = 'Transaksi_Masuk_Keluar';
+          rows = state.transactions.map(t => ({
+            Tanggal: t.date,
+            Waktu: t.time || '',
+            Jenis: t.type === 'in' ? 'MASUK' : 'KELUAR',
+            Barang: t.itemName,
+            Jumlah: t.qtyLabel,
+            Total_Isi: num(t.qtyPieces),
+            Keterangan: t.note || '',
+            Oleh: t.byUser || ''
+          }));
+        } else if (dataset === 'returns') {
+          title = 'Reject_Return';
+          rows = state.returns.map(r => ({
+            Tanggal: r.date,
+            Waktu: r.time || '',
+            Jenis: r.type,
+            Barang: r.itemName,
+            Jumlah: r.qtyLabel,
+            Alasan: r.reason || ''
+          }));
+        } else if (dataset === 'checker') {
+          title = 'Checker_Harian';
+          rows = state.checkerLogs.map(l => ({
+            Tanggal: l.date,
+            Waktu: l.time || '',
+            Barang: l.itemName,
+            Stok_Sistem: num(l.systemStock),
+            Stok_Fisik: num(l.physicalStock),
+            Selisih: num(l.diff),
+            Catatan: l.note || ''
+          }));
+        } else {
+          title = 'Full_Backup_Inventory';
+          rows = [];
+        }
+
+        if (format === 'json') {
+          const payload = dataset === 'all' ? state : rows;
+          downloadFile(`${title}_${dateTag}.json`, JSON.stringify(payload, null, 2), 'application/json');
+          showToast(`Ekspor JSON (${title}) selesai!`, 'success');
+          return;
+        }
+        if (dataset === 'all') {
+          rows = state.items.map(it => ({
+            SKU: it.sku || '', Nama: it.name, Kategori: it.category || 'Umum',
+            Stok_Total_Isi: num(it.stockPieces), Batas_Minimal_Kemasan: num(it.minPackThreshold, 1),
+            Harga_Kemasan: num(it.sellPricePerPack)
+          }));
+        }
+        if (format === 'csv') {
+          downloadFile(`${title}_${dateTag}.csv`, toCsv(rows), 'text/csv;charset=utf-8;');
+          showToast(`Ekspor CSV (${title}) selesai!`, 'success');
+        } else if (format === 'xls') {
+          const headers = rows.length ? Object.keys(rows[0]) : ['Data'];
+          const htmlTable = `<html><head><meta charset="utf-8"></head><body><table border="1"><tr>${headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${rows.map(r => `<tr>${headers.map(h => `<td>${esc(r[h])}</td>`).join('')}</tr>`).join('')}</table></body></html>`;
+          downloadFile(`${title}_${dateTag}.xls`, htmlTable, 'application/vnd.ms-excel');
+          showToast(`Ekspor Excel (.xls) (${title}) selesai!`, 'success');
+        } else if (format === 'txt') {
+          const text = rows.map((r, i) => `${i + 1}. ` + Object.entries(r).map(([k, v]) => `${k}: ${v}`).join(' | ')).join('\n');
+          downloadFile(`${title}_${dateTag}.txt`, text || 'Tidak ada data.', 'text/plain;charset=utf-8');
+          showToast(`Ekspor TXT (${title}) selesai!`, 'success');
+        } else if (format === 'html') {
+          const headers = rows.length ? Object.keys(rows[0]) : ['Info'];
+          const doc = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font-family:sans-serif;padding:20px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #cbd5e1;padding:6px 8px;font-size:12px;text-align:left}th{background:#f1f5f9}</style></head><body><h2>${esc(title.replace(/_/g, ' '))} (${dateTag})</h2><table><thead><tr>${headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${headers.map(h => `<td>${esc(r[h])}</td>`).join('')}</tr>`).join('')}</tbody></table></body></html>`;
+          downloadFile(`${title}_${dateTag}.html`, doc, 'text/html;charset=utf-8');
+          showToast(`Ekspor HTML (${title}) selesai!`, 'success');
+        } else if (format === 'pdf') {
+          window.print();
+        }
+      }
+
       function currentUser() {
         if (!session || !session.userId) return null;
         return state.users.find(u => u.id === session.userId) || null;
-      }
-      function isAdmin() {
-        const u = currentUser();
-        return u && u.role === 'admin';
       }
       function formatStock(stockPieces, item) {
         const isiPerPack = Math.max(1, num(item?.isiPerKemasan, 1));
@@ -345,11 +539,57 @@
         const rem = abs % isiPerPack;
         return rem === 0 ? `${packs} ${satKemasan}` : `${packs} ${satKemasan} + ${rem} ${satIsi}`;
       }
-      function generateAutoSku(name = 'BRG') {
-        const prefix = String(name || 'BRG').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 3) || 'BRG';
+      function getAllCategories() {
+        const fromState = Array.isArray(state.categories) ? state.categories : [];
+        const fromItems = state.items.map(i => i.category).filter(Boolean);
+        return Array.from(new Set(['Umum', ...fromState, ...fromItems].map(c => String(c).trim()).filter(Boolean)));
+      }
+      function getAllPackUnits() {
+        const fromState = Array.isArray(state.packUnits) ? state.packUnits : [];
+        const fromItems = state.items.map(i => i.satuanKemasan).filter(Boolean);
+        return Array.from(new Set([...fromState, ...fromItems].map(x => String(x).trim()).filter(Boolean)));
+      }
+      function getAllIsiUnits() {
+        const fromState = Array.isArray(state.isiUnits) ? state.isiUnits : [];
+        const fromItems = state.items.map(i => i.satuanIsi).filter(Boolean);
+        return Array.from(new Set([...fromState, ...fromItems].map(x => String(x).trim()).filter(Boolean)));
+      }
+      function getPromoBadge(p) {
+        const type = p.type || 'FREE';
+        if (type === 'PERCENT') return `Diskon ${num(p.value, 0)}%`;
+        if (type === 'AMOUNT') return `Potongan ${rupiah(num(p.value, 0))}`;
+        return `Beli ${num(p.buyQty, 1)} Gratis ${num(p.freeQty, 0)}`;
+      }
+      function isPromoActive(p) {
+        if (p.active === false) return false;
+        const t = todayISO();
+        if (p.startDate && t < p.startDate) return false;
+        if (p.endDate && t > p.endDate) return false;
+        return true;
+      }
+      function generateAutoSku(name = 'BRG', category = '') {
+        const catPart = String(category || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 3);
+        const namePart = String(name || 'BRG').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 3) || 'BRG';
+        const prefix = catPart ? `${catPart}-${namePart}` : namePart;
         const seq = String(state.items.length + 1).padStart(3, '0');
         const rand = Math.random().toString(36).toUpperCase().slice(2, 4);
         return `${prefix}-${seq}-${rand}`;
+      }
+      function updateReturnPreview() {
+        const it = state.items.find(x => x.id === ui.retItemId);
+        const prev = document.getElementById('retPreview');
+        if (!prev) return;
+        if (!it) {
+          prev.textContent = 'Pilih barang terlebih dahulu.';
+          return;
+        }
+        const p = num(document.getElementById('retQtyPack')?.value, 0);
+        const u = num(document.getElementById('retQtyUnit')?.value, 0);
+        const deduct = Math.max(0, p) * Math.max(1, num(it.isiPerKemasan, 1)) + Math.max(0, u);
+        const rem = num(it.stockPieces) - deduct;
+        prev.textContent = rem < 0
+          ? `Peringatan: Stok tidak cukup (Kurang ${Math.abs(rem)} ${it.satuanIsi || 'Pcs'}).`
+          : `Pengurangan: -${formatQtyLabel(deduct, it)} | Estimasi Sisa: ${formatStock(rem, it)}`;
       }
       function showToast(msg, type = 'info') {
         const container = document.getElementById('toastContainer');
@@ -372,26 +612,32 @@
       }
 
       /* ======================== STORAGE & SYNC ======================== */
+      function normalizeState(parsed) {
+        const def = DEFAULT_STATE();
+        if (!parsed || typeof parsed !== 'object') return def;
+        return {
+          ...def,
+          ...parsed,
+          app: { ...def.app, ...(parsed.app || {}) },
+          automations: { ...def.automations, ...(parsed.automations || {}) },
+          settings: { ...def.settings, ...(parsed.settings || {}) },
+          users: Array.isArray(parsed.users) ? parsed.users : [],
+          categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : ['Umum', 'Makanan', 'Minuman', 'Elektronik', 'ATK', 'Rumah Tangga'],
+          packUnits: Array.isArray(parsed.packUnits) && parsed.packUnits.length ? parsed.packUnits : ['Dus', 'Pak', 'Box', 'Karung', 'Bal', 'Rim', 'Botol'],
+          isiUnits: Array.isArray(parsed.isiUnits) && parsed.isiUnits.length ? parsed.isiUnits : ['Pcs', 'Bungkus', 'Sachet', 'Lembar', 'Unit', 'Kg', 'Liter'],
+          items: Array.isArray(parsed.items) ? parsed.items : [],
+          transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+          returns: Array.isArray(parsed.returns) ? parsed.returns : [],
+          checkerLogs: Array.isArray(parsed.checkerLogs) ? parsed.checkerLogs : [],
+          sales: Array.isArray(parsed.sales) ? parsed.sales : [],
+          promos: Array.isArray(parsed.promos) ? parsed.promos : []
+        };
+      }
       function loadState() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
           if (!raw) return DEFAULT_STATE();
-          const parsed = JSON.parse(raw);
-          const def = DEFAULT_STATE();
-          return {
-            ...def,
-            ...parsed,
-            app: { ...def.app, ...(parsed.app || {}) },
-            automations: { ...def.automations, ...(parsed.automations || {}) },
-            settings: { ...def.settings, ...(parsed.settings || {}) },
-            users: Array.isArray(parsed.users) ? parsed.users : [],
-            items: Array.isArray(parsed.items) ? parsed.items : [],
-            transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
-            returns: Array.isArray(parsed.returns) ? parsed.returns : [],
-            checkerLogs: Array.isArray(parsed.checkerLogs) ? parsed.checkerLogs : [],
-            sales: Array.isArray(parsed.sales) ? parsed.sales : [],
-            promos: Array.isArray(parsed.promos) ? parsed.promos : []
-          };
+          return normalizeState(JSON.parse(raw));
         } catch {
           return DEFAULT_STATE();
         }
@@ -403,8 +649,8 @@
         } catch {
           showToast('Penyimpanan lokal penuh!', 'warning');
         }
-        document.documentElement.setAttribute('data-theme', state.app.theme || 'emerald');
-        if (!skipPush && state.settings.syncRealtime && dbUrl) {
+        applyVisualSettings();
+        if (!skipPush && state.settings.syncRealtime && !state.settings.cloudSaveMode && dbUrl) {
           pushToFirebase(true);
         }
       }
@@ -496,21 +742,10 @@
           if (!pulled) {
             throw new Error(lastErr || 'Data di Firebase masih kosong (null). Silakan Push data terlebih dahulu dari perangkat utama.');
           }
-          const def = DEFAULT_STATE();
-          state = {
-            ...def,
+          state = normalizeState({
             ...pulled,
-            app: { ...def.app, ...(pulled.app || {}) },
-            automations: { ...def.automations, ...(pulled.automations || {}) },
-            settings: { ...state.settings, ...(pulled.settings || {}), lastSyncAt: `${todayISO()} ${nowTime()}` },
-            users: Array.isArray(pulled.users) ? pulled.users : [],
-            items: Array.isArray(pulled.items) ? pulled.items : [],
-            transactions: Array.isArray(pulled.transactions) ? pulled.transactions : [],
-            returns: Array.isArray(pulled.returns) ? pulled.returns : [],
-            checkerLogs: Array.isArray(pulled.checkerLogs) ? pulled.checkerLogs : [],
-            sales: Array.isArray(pulled.sales) ? pulled.sales : [],
-            promos: Array.isArray(pulled.promos) ? pulled.promos : []
-          };
+            settings: { ...state.settings, ...(pulled.settings || {}), lastSyncAt: `${todayISO()} ${nowTime()}` }
+          });
           saveState(true);
           if (!silent) showToast('Data berhasil ditarik dari Firebase!', 'success');
           if (!currentUser() && state.users.length > 0) ui.authTab = 'login';
@@ -627,7 +862,6 @@
         portal.classList.add('open');
         portal.setAttribute('aria-hidden', 'false');
 
-        // Position & auto-flip
         const rect = triggerEl.getBoundingClientRect();
         const vw = window.innerWidth;
         const vh = window.innerHeight;
@@ -675,16 +909,22 @@
       function handleDropdownSelect(ddId, val) {
         closeDropdownPortal();
         if (ddId === 'dashCategory') { ui.dashCategory = val; renderApp(); return; }
+        if (ddId === 'masterCategory') { ui.masterCategory = val; renderApp(); return; }
+        if (ddId === 'dbCategory') { ui.dbCategory = val; renderApp(); return; }
+        if (ddId === 'checkerCategory') { ui.checkerCategory = val; renderApp(); return; }
         if (ddId === 'dashSort') { ui.dashSort = val; renderApp(); return; }
         if (ddId === 'inItemId') { ui.inItemId = val; renderApp(); return; }
         if (ddId === 'outItemId') { ui.outItemId = val; renderApp(); return; }
-        if (ddId === 'retItemId') { ui.retItemId = val; renderApp(); return; }
-        if (ddId === 'retInputMode') { ui.retInputMode = val; renderApp(); return; }
+        if (ddId === 'retItemId') { ui.retItemId = val; renderApp(); updateReturnPreview(); return; }
+        if (ddId === 'retInputMode') { ui.retInputMode = val; renderApp(); updateReturnPreview(); return; }
         if (ddId === 'retType') { ui.retType = val; renderApp(); return; }
         if (ddId === 'posItemId') { ui.posItemId = val; renderApp(); return; }
+        if (ddId === 'posUnitMode') { ui.posUnitMode = val; renderApp(); return; }
         if (ddId === 'posPromoId') { ui.posPromoId = val; renderApp(); return; }
         if (ddId === 'appTheme') { state.app.theme = val; saveState(); renderApp(); return; }
         if (ddId === 'appIcon') { state.app.icon = val; saveState(); renderApp(); return; }
+        if (ddId === 'appFont') { state.app.font = val; saveState(); renderApp(); return; }
+        if (ddId === 'viewMode') { state.settings.viewMode = val; saveState(true); renderApp(); return; }
         if (ddId === 'modalItemSatKemasan' && ui.modal) {
           ui.modal.data.satuanKemasan = val;
           renderModal();
@@ -692,6 +932,25 @@
         }
         if (ddId === 'modalItemSatIsi' && ui.modal) {
           ui.modal.data.satuanIsi = val;
+          renderModal();
+          return;
+        }
+        if (ddId === 'modalPromoType' && ui.modal) {
+          ui.modal.data.type = val;
+          renderModal();
+          return;
+        }
+        if (ddId === 'modalPromoItemId' && ui.modal) {
+          ui.modal.data.itemId = val;
+          renderModal();
+          return;
+        }
+        if (ddId === 'modalItemCategory' && ui.modal) {
+          ui.modal.data.category = val;
+          if (state.automations.autoSku && !ui.modal.data.skuManual) {
+            const nm = document.querySelector('#itemModalForm input[name="name"]')?.value || ui.modal.data.name || 'BRG';
+            ui.modal.data.sku = generateAutoSku(nm, val);
+          }
           renderModal();
           return;
         }
@@ -903,7 +1162,7 @@
       }
 
       function renderDashboardView() {
-        const categories = ['SEMUA', ...Array.from(new Set(state.items.map(i => i.category).filter(Boolean)))];
+        const categories = ['SEMUA', ...getAllCategories()];
         let items = state.items.filter(it => {
           const matchCat = ui.dashCategory === 'SEMUA' || it.category === ui.dashCategory;
           const q = ui.dashSearch.trim().toLowerCase();
@@ -921,10 +1180,11 @@
         });
 
         const totalSku = state.items.length;
-        const lowStockCount = state.items.filter(it => {
+        const lowStockEnabled = !!state.automations.lowStockAlert;
+        const lowStockCount = lowStockEnabled ? state.items.filter(it => {
           const minPieces = num(it.minPackThreshold, 1) * Math.max(1, num(it.isiPerKemasan, 1));
           return num(it.stockPieces) <= minPieces;
-        }).length;
+        }).length : 0;
         const totalIn = state.transactions.filter(t => t.type === 'in').length;
         const totalOut = state.transactions.filter(t => t.type === 'out').length;
         const totalRet = state.returns.length;
@@ -939,7 +1199,7 @@
               </div>
               <div class="t-surface border rounded-2xl p-4">
                 <div class="text-[11px] font-bold text-amber-600">Stok Menipis</div>
-                <div class="text-2xl font-black mt-1 text-amber-600 tabular-nums">${lowStockCount}</div>
+                <div class="text-2xl font-black mt-1 text-amber-600 tabular-nums">${lowStockEnabled ? lowStockCount : '-'}</div>
               </div>
               <div class="t-surface border rounded-2xl p-4">
                 <div class="text-[11px] font-bold text-emerald-600">Barang Masuk</div>
@@ -994,8 +1254,9 @@
                       <th class="p-2.5 border-b t-border cell-nowrap">SKU</th>
                       <th class="p-2.5 border-b t-border">Nama Barang</th>
                       <th class="p-2.5 border-b t-border cell-nowrap">Kategori</th>
-                      <th class="p-2.5 border-b t-border cell-nowrap">Stok Saat Ini</th>
-                      <th class="p-2.5 border-b t-border cell-nowrap">Batas Kemasan</th>
+                      <th class="p-2.5 border-b t-border cell-nowrap">Stok Kemasan</th>
+                      <th class="p-2.5 border-b t-border cell-nowrap">Stok Isi (Total)</th>
+                      <th class="p-2.5 border-b t-border cell-nowrap">Minimal (Kemasan)</th>
                       <th class="p-2.5 border-b t-border cell-nowrap">Harga / Kemasan</th>
                       <th class="p-2.5 border-b t-border cell-nowrap">Harga / Isi</th>
                       <th class="p-2.5 border-b t-border cell-nowrap text-right">Aksi</th>
@@ -1003,19 +1264,22 @@
                   </thead>
                   <tbody>
                     ${items.length === 0 ? `
-                      <tr><td colspan="8" class="p-6 text-center t-muted">Belum ada data barang.</td></tr>
+                      <tr><td colspan="9" class="p-6 text-center t-muted">Belum ada data barang.</td></tr>
                     ` : items.map(it => {
                       const isiPer = Math.max(1, num(it.isiPerKemasan, 1));
-                      const minPieces = num(it.minPackThreshold, 1) * isiPer;
-                      const isLow = num(it.stockPieces) <= minPieces;
-                      const pricePerUnit = it.sellPricePerUnit || (num(it.sellPricePerPack) / isiPer);
+                      const totalPcs = Math.max(0, Math.round(num(it.stockPieces)));
+                      const packCount = Math.floor(totalPcs / isiPer);
+                      const remPcs = totalPcs % isiPer;
+                      const isLow = lowStockEnabled && packCount <= num(it.minPackThreshold, 1);
+                      const pricePerUnit = it.sellPricePerUnit ?? (num(it.sellPricePerPack) / isiPer);
                       return `
                         <tr class="hover:bg-slate-500/5 border-b t-border last:border-b-0">
                           <td class="p-2.5 font-mono font-bold cell-nowrap">${esc(it.sku || '-')}</td>
                           <td class="p-2.5 font-bold cell-wrap">${esc(it.name)}</td>
                           <td class="p-2.5 cell-nowrap"><span class="px-2 py-0.5 rounded-lg t-subtle border text-[10px] font-bold">${esc(it.category || 'Umum')}</span></td>
-                          <td class="p-2.5 cell-nowrap font-extrabold ${isLow ? 'text-amber-600' : 'text-emerald-600'}">${esc(formatStock(it.stockPieces, it))}</td>
-                          <td class="p-2.5 cell-nowrap t-muted">${num(it.minPackThreshold, 1)} ${esc(it.satuanKemasan || 'Kemasan')}</td>
+                          <td class="p-2.5 cell-nowrap font-extrabold ${isLow ? 'text-amber-600' : 'text-emerald-600'}">${esc(formatStock(totalPcs, it))}</td>
+                          <td class="p-2.5 cell-nowrap font-bold">${totalPcs} ${esc(it.satuanIsi || 'Pcs')}</td>
+                          <td class="p-2.5 cell-nowrap font-bold ${isLow ? 'text-rose-600' : 't-muted'}">${num(it.minPackThreshold, 1)} ${esc(it.satuanKemasan || 'Kemasan')}</td>
                           <td class="p-2.5 cell-nowrap font-bold">${rupiah(it.sellPricePerPack)}</td>
                           <td class="p-2.5 cell-nowrap">${rupiah(pricePerUnit)} / ${esc(it.satuanIsi || 'Pcs')}</td>
                           <td class="p-2.5 cell-nowrap text-right">
@@ -1266,15 +1530,32 @@
 
       function renderCheckerView() {
         const logs = state.checkerLogs.slice().reverse();
+        const categories = ['SEMUA', ...getAllCategories()];
+        const checkerItems = state.items.filter(it => {
+          const matchCat = ui.checkerCategory === 'SEMUA' || (it.category || 'Umum') === ui.checkerCategory;
+          const q = (ui.checkerSearch || '').trim().toLowerCase();
+          const matchQ = !q || it.name.toLowerCase().includes(q) || (it.sku || '').toLowerCase().includes(q);
+          return matchCat && matchQ;
+        });
         return `
           <div class="space-y-4">
             <div class="t-surface border rounded-2xl p-4 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 class="text-sm font-extrabold">Checker Harian (Selisih Otomatis)</h2>
-                  <p class="text-[11px] t-muted">Selisih minus (&lt; 0) otomatis menjadi <b>Barang Keluar</b>, selisih plus (&gt; 0) otomatis menjadi <b>Barang Masuk</b>.</p>
+                  <p class="text-[11px] t-muted">Selisih minus (&lt; 0) otomatis menjadi <b>Barang Keluar</b>, selisih plus (&gt; 0) otomatis menjadi <b>Barang Masuk</b>${state.automations.autoCheckerAdjust ? '' : ' (saat ini nonaktif di Fitur Otomatis)'}.</p>
                 </div>
-                <input type="date" id="checkerDateInput" value="${esc(ui.checkerDate)}" class="t-input px-3 py-2 rounded-xl text-xs font-semibold" />
+                <div class="flex flex-wrap items-center gap-2">
+                  <input type="text" id="checkerSearchInput" value="${esc(ui.checkerSearch || '')}" placeholder="Cari barang..." class="t-input px-3 py-2 rounded-xl text-xs font-semibold w-40" />
+                  <div class="w-40">
+                    ${renderDropdown({
+                      id: 'checkerCategory',
+                      value: ui.checkerCategory,
+                      options: categories.map(c => ({ value: c, label: c === 'SEMUA' ? 'Semua Kategori' : c }))
+                    })}
+                  </div>
+                  <input type="date" id="checkerDateInput" value="${esc(ui.checkerDate)}" class="t-input px-3 py-2 rounded-xl text-xs font-semibold" />
+                </div>
               </div>
 
               <div class="auto-table-wrap border t-border">
@@ -1282,20 +1563,38 @@
                   <thead class="t-subtle">
                     <tr class="text-left font-bold t-muted">
                       <th class="p-2.5 border-b t-border">Nama Barang</th>
-                      <th class="p-2.5 border-b t-border cell-nowrap">Stok Sistem (${esc('Satuan Isi')})</th>
-                      <th class="p-2.5 border-b t-border cell-nowrap">Stok Fisik</th>
+                      <th class="p-2.5 border-b t-border cell-nowrap">Stok Sistem</th>
+                      <th class="p-2.5 border-b t-border cell-nowrap">Stok Fisik (Kemasan)</th>
+                      <th class="p-2.5 border-b t-border cell-nowrap">Stok Fisik (Isi)</th>
                       <th class="p-2.5 border-b t-border cell-nowrap">Selisih / Status</th>
                       <th class="p-2.5 border-b t-border">Catatan</th>
                       <th class="p-2.5 border-b t-border cell-nowrap text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody>
-                    ${state.items.length === 0 ? `<tr><td colspan="6" class="p-5 text-center t-muted">Belum ada barang untuk dicek.</td></tr>` : state.items.map(it => `
+                    ${checkerItems.length === 0 ? `<tr><td colspan="7" class="p-5 text-center t-muted">Tidak ada barang sesuai filter.</td></tr>` : checkerItems.map(it => {
+                      const isiPer = Math.max(1, num(it.isiPerKemasan, 1));
+                      const sysTotal = Math.max(0, Math.round(num(it.stockPieces)));
+                      const sysPack = Math.floor(sysTotal / isiPer);
+                      const sysUnit = sysTotal % isiPer;
+                      return `
                       <tr class="border-b t-border last:border-b-0">
                         <td class="p-2.5 font-bold cell-wrap">${esc(it.name)}</td>
-                        <td class="p-2.5 cell-nowrap font-bold">${num(it.stockPieces)} ${esc(it.satuanIsi || 'Pcs')}</td>
+                        <td class="p-2.5 cell-nowrap font-bold">
+                          <div>${esc(formatStock(sysTotal, it))}</div>
+                          <div class="text-[10px] t-muted">${sysTotal} ${esc(it.satuanIsi || 'Pcs')} total</div>
+                        </td>
                         <td class="p-2.5 cell-nowrap">
-                          <input type="number" min="0" data-checker-phys="${esc(it.id)}" data-sys="${num(it.stockPieces)}" value="${num(it.stockPieces)}" class="t-input w-24 px-2.5 py-1.5 rounded-lg text-xs font-bold tabular-nums" />
+                          <div class="flex items-center gap-1.5">
+                            <input type="number" min="0" data-checker-pack="${esc(it.id)}" data-sys="${sysTotal}" data-isi="${isiPer}" value="${sysPack}" class="t-input w-20 px-2 py-1.5 rounded-lg text-xs font-bold tabular-nums" />
+                            <span class="text-[11px] font-semibold t-muted">${esc(it.satuanKemasan || 'Kemasan')}</span>
+                          </div>
+                        </td>
+                        <td class="p-2.5 cell-nowrap">
+                          <div class="flex items-center gap-1.5">
+                            <input type="number" min="0" data-checker-unit="${esc(it.id)}" data-sys="${sysTotal}" data-isi="${isiPer}" value="${sysUnit}" class="t-input w-20 px-2 py-1.5 rounded-lg text-xs font-bold tabular-nums" />
+                            <span class="text-[11px] font-semibold t-muted">${esc(it.satuanIsi || 'Pcs')}</span>
+                          </div>
                         </td>
                         <td class="p-2.5 cell-nowrap">
                           <span id="checkerDiff_${esc(it.id)}" class="px-2 py-1 rounded-lg t-subtle border text-[11px] font-bold">Sesuai (0)</span>
@@ -1307,7 +1606,8 @@
                           <button type="button" data-action="save-checker-item" data-id="${esc(it.id)}" class="px-3 py-1.5 rounded-lg t-accent text-[11px] font-bold">Simpan Cek</button>
                         </td>
                       </tr>
-                    `).join('')}
+                    `;
+                    }).join('')}
                   </tbody>
                 </table>
               </div>
@@ -1356,23 +1656,37 @@
 
       function renderPosView() {
         const total = ui.posCart.reduce((s, c) => s + num(c.subtotal), 0);
+        const selItem = state.items.find(x => x.id === ui.posItemId) || null;
+        const unitMode = ui.posUnitMode === 'pack' ? 'pack' : 'unit';
+        const activeUnitLabel = selItem ? (unitMode === 'pack' ? (selItem.satuanKemasan || 'Kemasan') : (selItem.satuanIsi || 'Pcs')) : (unitMode === 'pack' ? 'Kemasan' : 'Pcs');
         return `
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div class="lg:col-span-2 space-y-4">
               <form id="posAddForm" class="t-surface border rounded-2xl p-4 space-y-3">
                 <h2 class="text-sm font-extrabold flex items-center gap-2"><i data-lucide="shopping-cart" class="w-4 h-4"></i> POS Kasir & Promo Gratis Barang</h2>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div>
                     <label class="block text-[11px] font-bold mb-1">Pilih Barang</label>
                     ${renderDropdown({
                       id: 'posItemId',
                       value: ui.posItemId,
                       placeholder: 'Pilih barang...',
-                      options: state.items.map(i => ({ value: i.id, label: `${i.name} (${rupiah(i.sellPricePerUnit)}/${i.satuanIsi})` }))
+                      options: state.items.map(i => ({ value: i.id, label: `${i.name} (${formatStock(i.stockPieces, i)})` }))
                     })}
                   </div>
                   <div>
-                    <label class="block text-[11px] font-bold mb-1">Qty (Satuan Isi)</label>
+                    <label class="block text-[11px] font-bold mb-1">Satuan Jual</label>
+                    ${renderDropdown({
+                      id: 'posUnitMode',
+                      value: unitMode,
+                      options: [
+                        { value: 'unit', label: selItem ? `Isi (${selItem.satuanIsi || 'Pcs'}) — ${rupiah(selItem.sellPricePerUnit)}` : 'Satuan Isi (Pcs)' },
+                        { value: 'pack', label: selItem ? `Kemasan (${selItem.satuanKemasan || 'Kemasan'}) — ${rupiah(selItem.sellPricePerPack)}` : 'Kemasan (Dus/Pak)' }
+                      ]
+                    })}
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold mb-1">Qty (${esc(activeUnitLabel)})</label>
                     <input type="number" name="qty" min="1" value="1" class="t-input w-full px-3 py-2.5 rounded-xl text-xs font-semibold" />
                   </div>
                   <div>
@@ -1383,7 +1697,7 @@
                       placeholder: 'Tanpa promo',
                       options: [
                         { value: '', label: 'Tanpa promo' },
-                        ...state.promos.map(p => ({ value: p.id, label: `${p.name} (Beli ${p.buyQty} Gratis ${p.freeQty})` }))
+                        ...state.promos.filter(p => isPromoActive(p) && (!p.itemId || !ui.posItemId || p.itemId === ui.posItemId)).map(p => ({ value: p.id, label: `${p.name} (${getPromoBadge(p)})` }))
                       ]
                     })}
                   </div>
@@ -1408,8 +1722,8 @@
                       ${ui.posCart.length === 0 ? `<tr><td colspan="5" class="p-4 text-center t-muted">Keranjang masih kosong.</td></tr>` : ui.posCart.map((c, idx) => `
                         <tr class="border-b t-border last:border-b-0">
                           <td class="p-2.5 font-bold cell-wrap">${esc(c.name)}</td>
-                          <td class="p-2.5 cell-nowrap">${c.qty} ${esc(c.satuanIsi)}</td>
-                          <td class="p-2.5 cell-nowrap text-emerald-600 font-bold">${c.freeQty > 0 ? `+${c.freeQty}` : '-'}</td>
+                          <td class="p-2.5 cell-nowrap">${c.qty} ${esc(c.unitLabel || c.satuanIsi)}</td>
+                          <td class="p-2.5 cell-nowrap text-emerald-600 font-bold">${c.freeQty > 0 ? `+${c.freeQty} ${esc(c.unitLabel || c.satuanIsi)}` : '-'}</td>
                           <td class="p-2.5 cell-nowrap font-bold">${rupiah(c.subtotal)}</td>
                           <td class="p-2.5 cell-nowrap text-right">
                             <button type="button" data-action="pos-remove-cart" data-idx="${idx}" class="text-rose-600 font-bold">Hapus</button>
@@ -1453,13 +1767,30 @@
       }
 
       function renderMasterView() {
+        const categories = ['SEMUA', ...getAllCategories()];
+        const masterItems = state.items.filter(it => {
+          const matchCat = ui.masterCategory === 'SEMUA' || (it.category || 'Umum') === ui.masterCategory;
+          const q = (ui.masterSearch || '').trim().toLowerCase();
+          const matchQ = !q || it.name.toLowerCase().includes(q) || (it.sku || '').toLowerCase().includes(q);
+          return matchCat && matchQ;
+        });
         return `
           <div class="t-surface border rounded-2xl p-4 space-y-3">
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
               <h2 class="text-sm font-extrabold">Master Data & Update Harga Cepat</h2>
-              <button type="button" data-action="open-item-modal" class="px-3.5 py-2 rounded-xl t-accent text-xs font-bold flex items-center gap-1.5">
-                <i data-lucide="plus" class="w-4 h-4"></i> Tambah Barang
-              </button>
+              <div class="flex flex-wrap items-center gap-2">
+                <input type="text" id="masterSearchInput" value="${esc(ui.masterSearch || '')}" placeholder="Cari nama / SKU..." class="t-input px-3 py-2 rounded-xl text-xs font-semibold w-full sm:w-44" />
+                <div class="w-40">
+                  ${renderDropdown({
+                    id: 'masterCategory',
+                    value: ui.masterCategory,
+                    options: categories.map(c => ({ value: c, label: c === 'SEMUA' ? 'Semua Kategori' : c }))
+                  })}
+                </div>
+                <button type="button" data-action="open-item-modal" class="px-3.5 py-2 rounded-xl t-accent text-xs font-bold flex items-center gap-1.5">
+                  <i data-lucide="plus" class="w-4 h-4"></i> Tambah Barang
+                </button>
+              </div>
             </div>
             <div class="auto-table-wrap border t-border">
               <table class="auto-table text-xs">
@@ -1474,7 +1805,7 @@
                   </tr>
                 </thead>
                 <tbody>
-                  ${state.items.length === 0 ? `<tr><td colspan="6" class="p-5 text-center t-muted">Belum ada barang.</td></tr>` : state.items.map(it => `
+                  ${masterItems.length === 0 ? `<tr><td colspan="6" class="p-5 text-center t-muted">Tidak ada barang sesuai filter.</td></tr>` : masterItems.map(it => `
                     <tr class="border-b t-border last:border-b-0">
                       <td class="p-2.5 font-mono font-bold cell-nowrap">${esc(it.sku || '-')}</td>
                       <td class="p-2.5 font-bold cell-wrap">${esc(it.name)}</td>
@@ -1490,6 +1821,282 @@
                   `).join('')}
                 </tbody>
               </table>
+            </div>
+            <div class="pt-4 border-t t-border space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-sm font-extrabold">Kelola Kategori Barang</h3>
+                <form id="categoryAddForm" class="flex items-center gap-2">
+                  <input type="text" name="categoryName" required placeholder="Nama kategori baru..." class="t-input px-3 py-1.5 rounded-xl text-xs font-semibold w-48" />
+                  <button type="submit" class="px-3 py-1.5 rounded-xl t-accent text-xs font-bold">+ Tambah</button>
+                </form>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                ${getAllCategories().map(cat => `
+                  <span class="px-3 py-1.5 rounded-xl t-subtle border text-xs font-bold flex items-center gap-2">
+                    ${esc(cat)}
+                    ${cat !== 'Umum' ? `<button type="button" data-action="delete-category" data-name="${esc(cat)}" class="text-rose-600 hover:text-rose-700 font-black leading-none" title="Hapus kategori">&times;</button>` : ''}
+                  </span>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+
+      function renderCategoriesView() {
+        const cats = getAllCategories();
+        return `
+          <div class="space-y-4">
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+              <div class="t-surface border rounded-2xl p-4">
+                <div class="text-[11px] font-bold t-muted">Total Kategori</div>
+                <div class="text-2xl font-black mt-1 tabular-nums">${cats.length}</div>
+              </div>
+              <div class="t-surface border rounded-2xl p-4">
+                <div class="text-[11px] font-bold text-emerald-600">Total SKU Terdaftar</div>
+                <div class="text-2xl font-black mt-1 text-emerald-600 tabular-nums">${state.items.length}</div>
+              </div>
+              <div class="t-surface border rounded-2xl p-4 col-span-2 md:col-span-1">
+                <div class="text-[11px] font-bold t-muted">Kategori Default</div>
+                <div class="text-lg font-black mt-1">Umum</div>
+              </div>
+            </div>
+
+            <form id="categoryAddForm" class="t-surface border rounded-2xl p-4 space-y-3">
+              <h2 class="text-sm font-extrabold flex items-center gap-2"><i data-lucide="tags" class="w-4 h-4 text-emerald-600"></i> Tambah Kategori Baru</h2>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input type="text" name="categoryName" required placeholder="Masukkan nama kategori baru (mis. Sembako, Kosmetik, Elektronik)..." class="t-input flex-1 px-3.5 py-2.5 rounded-xl text-xs font-semibold" />
+                <button type="submit" class="px-5 py-2.5 rounded-xl t-accent text-xs font-extrabold shrink-0">+ Tambah Kategori</button>
+              </div>
+            </form>
+
+            <div class="t-surface border rounded-2xl p-4 space-y-3">
+              <h3 class="text-sm font-extrabold">Daftar Master Kategori</h3>
+              <div class="auto-table-wrap border t-border">
+                <table class="auto-table text-xs">
+                  <thead class="t-subtle">
+                    <tr class="text-left font-bold t-muted">
+                      <th class="p-2.5 border-b t-border cell-nowrap">No</th>
+                      <th class="p-2.5 border-b t-border">Nama Kategori</th>
+                      <th class="p-2.5 border-b t-border cell-nowrap">Jumlah Barang (SKU)</th>
+                      <th class="p-2.5 border-b t-border cell-nowrap">Total Stok (Satuan Isi)</th>
+                      <th class="p-2.5 border-b t-border cell-nowrap text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${cats.map((cat, idx) => {
+                      const itemsInCat = state.items.filter(it => (it.category || 'Umum') === cat);
+                      const totalStock = itemsInCat.reduce((s, it) => s + Math.max(0, Math.round(num(it.stockPieces))), 0);
+                      return `
+                        <tr class="hover:bg-slate-500/5 border-b t-border last:border-b-0">
+                          <td class="p-2.5 cell-nowrap t-muted font-bold">${idx + 1}</td>
+                          <td class="p-2.5 font-extrabold cell-wrap">
+                            <span class="px-2.5 py-1 rounded-lg t-subtle border text-xs">${esc(cat)}</span>
+                          </td>
+                          <td class="p-2.5 cell-nowrap font-bold">${itemsInCat.length} SKU</td>
+                          <td class="p-2.5 cell-nowrap font-bold text-emerald-600">${totalStock.toLocaleString('id-ID')}</td>
+                          <td class="p-2.5 cell-nowrap text-right">
+                            ${cat === 'Umum'
+                              ? `<span class="text-[10px] t-muted font-bold px-2 py-1">Default</span>`
+                              : `
+                                <button type="button" data-action="edit-category" data-name="${esc(cat)}" class="px-2.5 py-1 rounded-lg t-subtle border text-[11px] font-bold mr-1">Edit</button>
+                                <button type="button" data-action="delete-category" data-name="${esc(cat)}" class="px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-600 text-[11px] font-bold">Hapus</button>
+                              `
+                            }
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+
+
+      function renderPromosView() {
+        const promos = Array.isArray(state.promos) ? state.promos : [];
+        const activeCount = promos.filter(isPromoActive).length;
+        const freeCount = promos.filter(p => (p.type || 'FREE') === 'FREE').length;
+        const discCount = promos.length - freeCount;
+
+        return `
+          <div class="space-y-4">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div class="t-surface border rounded-2xl p-4">
+                <div class="text-[11px] font-bold t-muted">Total Promo</div>
+                <div class="text-2xl font-black mt-1 tabular-nums">${promos.length}</div>
+              </div>
+              <div class="t-surface border rounded-2xl p-4">
+                <div class="text-[11px] font-bold text-emerald-600">Promo Aktif</div>
+                <div class="text-2xl font-black mt-1 text-emerald-600 tabular-nums">${activeCount}</div>
+              </div>
+              <div class="t-surface border rounded-2xl p-4">
+                <div class="text-[11px] font-bold text-blue-600">Beli X Gratis Y</div>
+                <div class="text-2xl font-black mt-1 text-blue-600 tabular-nums">${freeCount}</div>
+              </div>
+              <div class="t-surface border rounded-2xl p-4">
+                <div class="text-[11px] font-bold text-amber-600">Diskon % / Rp</div>
+                <div class="text-2xl font-black mt-1 text-amber-600 tabular-nums">${discCount}</div>
+              </div>
+            </div>
+
+            <div class="t-surface border rounded-2xl p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-extrabold flex items-center gap-2"><i data-lucide="percent" class="w-4 h-4 text-emerald-600"></i> Master Promo Barang</h2>
+                  <p class="text-[11px] t-muted">Kelola promo Beli Gratis, Diskon Persen (%), maupun Potongan Nominal (Rp) yang otomatis terhubung ke POS.</p>
+                </div>
+                <button type="button" data-action="open-promo-modal" class="px-4 py-2 rounded-xl t-accent text-xs font-extrabold flex items-center gap-1.5">
+                  <i data-lucide="plus" class="w-4 h-4"></i> Tambah Promo
+                </button>
+              </div>
+
+              <div class="auto-table-wrap border t-border">
+                <table class="auto-table text-xs">
+                  <thead class="t-subtle">
+                    <tr class="text-left font-bold t-muted">
+                      <th class="p-2.5 border-b t-border">Nama Promo</th>
+                      <th class="p-2.5 border-b t-border cell-nowrap">Benefit / Jenis</th>
+                      <th class="p-2.5 border-b t-border">Berlaku Untuk</th>
+                      <th class="p-2.5 border-b t-border cell-nowrap">Periode</th>
+                      <th class="p-2.5 border-b t-border cell-nowrap">Status</th>
+                      <th class="p-2.5 border-b t-border cell-nowrap text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${promos.length === 0 ? `
+                      <tr><td colspan="6" class="p-6 text-center t-muted">Belum ada promo barang. Klik "Tambah Promo" untuk membuat promo baru.</td></tr>
+                    ` : promos.map(p => {
+                      const targetItem = p.itemId ? state.items.find(i => i.id === p.itemId) : null;
+                      const active = isPromoActive(p);
+                      const period = (p.startDate || p.endDate)
+                        ? `${p.startDate || '...'} s/d ${p.endDate || '...'}`
+                        : 'Selamanya';
+                      return `
+                        <tr class="hover:bg-slate-500/5 border-b t-border last:border-b-0">
+                          <td class="p-2.5 font-extrabold cell-wrap">${esc(p.name)}</td>
+                          <td class="p-2.5 cell-nowrap">
+                            <span class="px-2 py-0.5 rounded-lg t-accent-soft font-bold text-[11px]">${esc(getPromoBadge(p))}</span>
+                          </td>
+                          <td class="p-2.5 cell-wrap font-semibold">
+                            ${targetItem ? esc(targetItem.name) : '<span class="t-muted">Semua Barang</span>'}
+                          </td>
+                          <td class="p-2.5 cell-nowrap text-[11px] t-muted">${esc(period)}</td>
+                          <td class="p-2.5 cell-nowrap">
+                            <button type="button" data-action="toggle-promo" data-id="${esc(p.id)}" class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold ${active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 t-muted'}">
+                              ${active ? 'AKTIF' : 'NONAKTIF'}
+                            </button>
+                          </td>
+                          <td class="p-2.5 cell-nowrap text-right">
+                            <button type="button" data-action="edit-promo" data-id="${esc(p.id)}" class="px-2.5 py-1 rounded-lg t-subtle border text-[11px] font-bold mr-1">Edit</button>
+                            <button type="button" data-action="delete-promo" data-id="${esc(p.id)}" class="px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-600 text-[11px] font-bold">Hapus</button>
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderUnitsView() {
+        const packs = getAllPackUnits();
+        const isis = getAllIsiUnits();
+        return `
+          <div class="space-y-4">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div class="t-surface border rounded-2xl p-4">
+                <div class="text-[11px] font-bold t-muted">Jenis Kemasan</div>
+                <div class="text-2xl font-black mt-1 tabular-nums">${packs.length}</div>
+              </div>
+              <div class="t-surface border rounded-2xl p-4">
+                <div class="text-[11px] font-bold text-emerald-600">Satuan Isi Kemasan</div>
+                <div class="text-2xl font-black mt-1 text-emerald-600 tabular-nums">${isis.length}</div>
+              </div>
+              <div class="t-surface border rounded-2xl p-4 col-span-2">
+                <div class="text-[11px] font-bold t-muted">Info</div>
+                <div class="text-xs font-semibold mt-1">Perubahan atau penghapusan satuan otomatis menyesuaikan barang yang menggunakannya.</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <!-- Jenis Kemasan -->
+              <div class="t-surface border rounded-2xl p-4 space-y-3">
+                <h2 class="text-sm font-extrabold flex items-center gap-2"><i data-lucide="package" class="w-4 h-4 text-emerald-600"></i> CRUD Jenis Kemasan (Besar)</h2>
+                <form id="packUnitAddForm" class="flex gap-2">
+                  <input type="text" name="unitName" required placeholder="Contoh: Karton, Ball, Crate..." class="t-input flex-1 px-3 py-2 rounded-xl text-xs font-semibold" />
+                  <button type="submit" class="px-4 py-2 rounded-xl t-accent text-xs font-extrabold shrink-0">+ Tambah</button>
+                </form>
+                <div class="auto-table-wrap border t-border">
+                  <table class="auto-table text-xs">
+                    <thead class="t-subtle">
+                      <tr class="text-left font-bold t-muted">
+                        <th class="p-2.5 border-b t-border">Nama Kemasan</th>
+                        <th class="p-2.5 border-b t-border cell-nowrap">Dipakai</th>
+                        <th class="p-2.5 border-b t-border cell-nowrap text-right">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${packs.map(u => {
+                        const count = state.items.filter(it => it.satuanKemasan === u).length;
+                        return `
+                          <tr class="hover:bg-slate-500/5 border-b t-border last:border-b-0">
+                            <td class="p-2.5 font-extrabold">${esc(u)}</td>
+                            <td class="p-2.5 cell-nowrap t-muted font-bold">${count} SKU</td>
+                            <td class="p-2.5 cell-nowrap text-right">
+                              <button type="button" data-action="edit-unit" data-kind="pack" data-name="${esc(u)}" class="px-2.5 py-1 rounded-lg t-subtle border text-[11px] font-bold mr-1">Edit</button>
+                              <button type="button" data-action="delete-unit" data-kind="pack" data-name="${esc(u)}" class="px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-600 text-[11px] font-bold">Hapus</button>
+                            </td>
+                          </tr>
+                        `;
+                      }).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- Satuan Isi Kemasan -->
+              <div class="t-surface border rounded-2xl p-4 space-y-3">
+                <h2 class="text-sm font-extrabold flex items-center gap-2"><i data-lucide="boxes" class="w-4 h-4 text-blue-600"></i> CRUD Satuan Isi Kemasan (Kecil)</h2>
+                <form id="isiUnitAddForm" class="flex gap-2">
+                  <input type="text" name="unitName" required placeholder="Contoh: Botol, Kaleng, Gram, ml..." class="t-input flex-1 px-3 py-2 rounded-xl text-xs font-semibold" />
+                  <button type="submit" class="px-4 py-2 rounded-xl t-accent text-xs font-extrabold shrink-0">+ Tambah</button>
+                </form>
+                <div class="auto-table-wrap border t-border">
+                  <table class="auto-table text-xs">
+                    <thead class="t-subtle">
+                      <tr class="text-left font-bold t-muted">
+                        <th class="p-2.5 border-b t-border">Nama Satuan Isi</th>
+                        <th class="p-2.5 border-b t-border cell-nowrap">Dipakai</th>
+                        <th class="p-2.5 border-b t-border cell-nowrap text-right">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${isis.map(u => {
+                        const count = state.items.filter(it => it.satuanIsi === u).length;
+                        return `
+                          <tr class="hover:bg-slate-500/5 border-b t-border last:border-b-0">
+                            <td class="p-2.5 font-extrabold">${esc(u)}</td>
+                            <td class="p-2.5 cell-nowrap t-muted font-bold">${count} SKU</td>
+                            <td class="p-2.5 cell-nowrap text-right">
+                              <button type="button" data-action="edit-unit" data-kind="isi" data-name="${esc(u)}" class="px-2.5 py-1 rounded-lg t-subtle border text-[11px] font-bold mr-1">Edit</button>
+                              <button type="button" data-action="delete-unit" data-kind="isi" data-name="${esc(u)}" class="px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-600 text-[11px] font-bold">Hapus</button>
+                            </td>
+                          </tr>
+                        `;
+                      }).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           </div>
         `;
@@ -1522,8 +2129,27 @@
 
       function renderCalendarView() {
         const d = ui.selectedCalDate;
-        const txDay = state.transactions.filter(t => t.date === d);
+        const txDay = state.transactions.filter(t => t.date === d && !t.returnId);
         const retDay = state.returns.filter(r => r.date === d);
+        const rows = [
+          ...txDay.map(t => ({
+            time: t.time || '',
+            type: t.type === 'in' ? 'MASUK' : 'KELUAR',
+            color: t.type === 'in' ? 'text-emerald-600' : 'text-rose-600',
+            name: t.itemName,
+            qty: (t.type === 'in' ? '+' : '-') + t.qtyLabel,
+            note: t.note || ''
+          })),
+          ...retDay.map(r => ({
+            time: r.time || '',
+            type: r.type || 'REJECT',
+            color: 'text-rose-600',
+            name: r.itemName,
+            qty: '-' + r.qtyLabel,
+            note: r.reason || ''
+          }))
+        ].sort((a, b) => a.time.localeCompare(b.time));
+
         return `
           <div class="t-surface border rounded-2xl p-4 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1543,12 +2169,10 @@
                   </tr>
                 </thead>
                 <tbody>
-                  ${txDay.length === 0 && retDay.length === 0 ? `<tr><td colspan="5" class="p-5 text-center t-muted">Tidak ada aktivitas pada tanggal ini.</td></tr>` : [
-                    ...txDay.map(t => ({ time: t.time || '', type: t.type === 'in' ? 'MASUK' : 'KELUAR', name: t.itemName, qty: (t.type === 'in' ? '+' : '-') + t.qtyLabel, note: t.note || '' }))
-                  ].map(r => `
+                  ${rows.length === 0 ? `<tr><td colspan="5" class="p-5 text-center t-muted">Tidak ada aktivitas pada tanggal ini.</td></tr>` : rows.map(r => `
                     <tr class="border-b t-border last:border-b-0">
                       <td class="p-2.5 cell-nowrap t-muted">${esc(r.time || '-')}</td>
-                      <td class="p-2.5 cell-nowrap font-bold ${r.type === 'MASUK' ? 'text-emerald-600' : 'text-rose-600'}">${r.type}</td>
+                      <td class="p-2.5 cell-nowrap font-bold ${r.color}">${esc(r.type)}</td>
                       <td class="p-2.5 font-bold cell-wrap">${esc(r.name)}</td>
                       <td class="p-2.5 cell-nowrap font-bold">${esc(r.qty)}</td>
                       <td class="p-2.5 cell-wrap t-muted">${esc(r.note)}</td>
@@ -1562,9 +2186,28 @@
       }
 
       function renderDbInputView() {
+        const categories = ['SEMUA', ...getAllCategories()];
+        const dbItems = state.items.filter(it => {
+          const matchCat = ui.dbCategory === 'SEMUA' || (it.category || 'Umum') === ui.dbCategory;
+          const q = (ui.dbSearch || '').trim().toLowerCase();
+          const matchQ = !q || it.name.toLowerCase().includes(q) || (it.sku || '').toLowerCase().includes(q);
+          return matchCat && matchQ;
+        });
         return `
           <div class="t-surface border rounded-2xl p-4 space-y-3">
-            <h2 class="text-sm font-extrabold">Database Input Stok (Ringkasan)</h2>
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+              <h2 class="text-sm font-extrabold">Database Input Stok (Ringkasan)</h2>
+              <div class="flex flex-wrap items-center gap-2">
+                <input type="text" id="dbSearchInput" value="${esc(ui.dbSearch || '')}" placeholder="Cari nama / SKU..." class="t-input px-3 py-2 rounded-xl text-xs font-semibold w-full sm:w-44" />
+                <div class="w-40">
+                  ${renderDropdown({
+                    id: 'dbCategory',
+                    value: ui.dbCategory,
+                    options: categories.map(c => ({ value: c, label: c === 'SEMUA' ? 'Semua Kategori' : c }))
+                  })}
+                </div>
+              </div>
+            </div>
             <div class="auto-table-wrap border t-border">
               <table class="auto-table text-xs">
                 <thead class="t-subtle">
@@ -1577,7 +2220,7 @@
                   </tr>
                 </thead>
                 <tbody>
-                  ${state.items.length === 0 ? `<tr><td colspan="5" class="p-5 text-center t-muted">Database stok masih kosong.</td></tr>` : state.items.map(it => `
+                  ${dbItems.length === 0 ? `<tr><td colspan="5" class="p-5 text-center t-muted">Tidak ada barang sesuai filter.</td></tr>` : dbItems.map(it => `
                     <tr class="border-b t-border last:border-b-0">
                       <td class="p-2.5 font-mono cell-nowrap">${esc(it.sku || '-')}</td>
                       <td class="p-2.5 font-bold cell-wrap">${esc(it.name)}</td>
@@ -1596,15 +2239,44 @@
       function renderExportView() {
         return `
           <div class="t-surface border rounded-2xl p-4 space-y-4">
-            <h2 class="text-sm font-extrabold">Ekspor PDF & Backup Google Drive</h2>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <button type="button" data-action="export-pdf" class="p-4 rounded-2xl t-subtle border text-left hover:border-emerald-500 transition-colors">
-                <div class="font-extrabold text-xs flex items-center gap-2"><i data-lucide="printer" class="w-4 h-4 text-emerald-600"></i> Cetak / Simpan sebagai PDF</div>
-                <div class="text-[11px] t-muted mt-1">Membuka laporan stok, transaksi masuk/keluar, dan reject/return siap cetak PDF.</div>
+            <div>
+              <h2 class="text-sm font-extrabold">Ekspor Data Pilihan (All Ekstensi)</h2>
+              <p class="text-[11px] t-muted">Pilih sumber data lalu unduh ke format CSV, Excel (.xls), JSON, TXT, HTML, atau PDF.</p>
+            </div>
+            <div class="max-w-xs">
+              <label class="block text-[11px] font-bold mb-1">Pilih Data yang Diekspor</label>
+              <select id="exportDatasetSelect" class="t-input w-full px-3 py-2.5 rounded-xl text-xs font-bold">
+                <option value="items">Master Data & Stok Barang</option>
+                <option value="transactions">Riwayat Barang Masuk & Keluar</option>
+                <option value="returns">Riwayat Reject / Return</option>
+                <option value="checker">Riwayat Checker Harian</option>
+                <option value="all">Semua Data (Full Backup)</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <button type="button" data-action="run-export" data-format="csv" class="p-3.5 rounded-2xl t-subtle border text-left hover:border-emerald-500">
+                <div class="font-extrabold text-xs">CSV (.csv)</div>
+                <div class="text-[10px] t-muted mt-0.5">Spreadsheet universal</div>
               </button>
-              <button type="button" data-action="export-json" class="p-4 rounded-2xl t-subtle border text-left hover:border-blue-500 transition-colors">
-                <div class="font-extrabold text-xs flex items-center gap-2"><i data-lucide="download" class="w-4 h-4 text-blue-600"></i> Unduh Backup JSON (untuk Google Drive)</div>
-                <div class="text-[11px] t-muted mt-1">Simpan seluruh data aplikasi dalam satu file JSON agar mudah diunggah ke Google Drive.</div>
+              <button type="button" data-action="run-export" data-format="xls" class="p-3.5 rounded-2xl t-subtle border text-left hover:border-emerald-500">
+                <div class="font-extrabold text-xs">Excel (.xls)</div>
+                <div class="text-[10px] t-muted mt-0.5">Siap buka di MS Excel</div>
+              </button>
+              <button type="button" data-action="run-export" data-format="json" class="p-3.5 rounded-2xl t-subtle border text-left hover:border-blue-500">
+                <div class="font-extrabold text-xs">JSON (.json)</div>
+                <div class="text-[10px] t-muted mt-0.5">Backup / Google Drive</div>
+              </button>
+              <button type="button" data-action="run-export" data-format="txt" class="p-3.5 rounded-2xl t-subtle border text-left hover:border-slate-500">
+                <div class="font-extrabold text-xs">Teks (.txt)</div>
+                <div class="text-[10px] t-muted mt-0.5">Ringkasan teks polos</div>
+              </button>
+              <button type="button" data-action="run-export" data-format="html" class="p-3.5 rounded-2xl t-subtle border text-left hover:border-indigo-500">
+                <div class="font-extrabold text-xs">Web (.html)</div>
+                <div class="text-[10px] t-muted mt-0.5">Laporan tabel HTML</div>
+              </button>
+              <button type="button" data-action="run-export" data-format="pdf" class="p-3.5 rounded-2xl t-subtle border text-left hover:border-rose-500">
+                <div class="font-extrabold text-xs">PDF / Cetak</div>
+                <div class="text-[10px] t-muted mt-0.5">Dialog cetak / Save PDF</div>
               </button>
             </div>
           </div>
@@ -1613,14 +2285,18 @@
 
       function renderSettingsView() {
         const u = currentUser();
+        const admin = isAdmin();
         return `
           <div class="space-y-4">
             <div class="t-surface border rounded-2xl p-4 space-y-3">
-              <h2 class="text-sm font-extrabold">Branding & Tema Warna</h2>
-              <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="text-sm font-extrabold">Tampilan, Branding, Tema & Font</h2>
+                <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold ${admin ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-600'}">${admin ? 'Mode Admin' : 'Hanya Baca'}</span>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div>
                   <label class="block text-[11px] font-bold mb-1">Nama Aplikasi</label>
-                  <input type="text" id="settingAppName" value="${esc(state.app.name)}" class="t-input w-full px-3 py-2.5 rounded-xl text-xs font-semibold" />
+                  <input type="text" id="settingAppName" ${admin ? '' : 'disabled'} value="${esc(state.app.name)}" class="t-input w-full px-3 py-2.5 rounded-xl text-xs font-semibold" />
                 </div>
                 <div>
                   <label class="block text-[11px] font-bold mb-1">Tema Warna</label>
@@ -1631,21 +2307,74 @@
                   })}
                 </div>
                 <div>
-                  <label class="block text-[11px] font-bold mb-1">Ikon Aplikasi</label>
+                  <label class="block text-[11px] font-bold mb-1">Jenis Font</label>
                   ${renderDropdown({
-                    id: 'appIcon',
-                    value: state.app.icon || 'boxes',
+                    id: 'appFont',
+                    value: state.app.font || 'Inter',
                     options: [
-                      { value: 'boxes', label: 'Boxes' },
-                      { value: 'package', label: 'Package' },
-                      { value: 'warehouse', label: 'Warehouse' },
-                      { value: 'store', label: 'Store' }
+                      { value: 'Inter', label: 'Inter' },
+                      { value: 'Plus Jakarta Sans', label: 'Plus Jakarta Sans' },
+                      { value: 'Poppins', label: 'Poppins' },
+                      { value: 'Roboto', label: 'Roboto' },
+                      { value: 'JetBrains Mono', label: 'JetBrains Mono' }
+                    ]
+                  })}
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold mb-1">Mode Tampilan</label>
+                  ${renderDropdown({
+                    id: 'viewMode',
+                    value: state.settings.viewMode || 'auto',
+                    options: [
+                      { value: 'auto', label: 'Otomatis (Responsif)' },
+                      { value: 'desktop', label: 'Desktop' },
+                      { value: 'mobile', label: 'Mobile' }
                     ]
                   })}
                 </div>
               </div>
-              <button type="button" data-action="save-branding" class="px-4 py-2 rounded-xl t-accent text-xs font-bold">Simpan Branding</button>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t t-border">
+                <label class="flex items-center gap-2 text-xs font-bold cursor-pointer">
+                  <input type="checkbox" id="cloudSaveToggle" ${state.settings.cloudSaveMode ? 'checked' : ''} class="w-4 h-4 accent-emerald-600" />
+                  Mode Hemat Cloud (nonaktifkan auto-push Firebase tiap perubahan)
+                </label>
+                ${admin ? `<button type="button" data-action="save-branding" class="px-4 py-2 rounded-xl t-accent text-xs font-bold">Simpan Pengaturan</button>` : ''}
+              </div>
             </div>
+
+            ${admin ? `
+            <div class="t-surface border rounded-2xl p-4 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="text-sm font-extrabold">CRUD Akun Pengguna (Khusus Admin)</h2>
+                <button type="button" data-action="open-user-modal" class="px-3 py-1.5 rounded-xl t-accent text-xs font-bold">+ Tambah Akun</button>
+              </div>
+              <div class="auto-table-wrap border t-border">
+                <table class="auto-table text-xs">
+                  <thead class="t-subtle">
+                    <tr class="text-left font-bold t-muted">
+                      <th class="p-2.5 border-b t-border">Nama</th>
+                      <th class="p-2.5 border-b t-border cell-nowrap">Username</th>
+                      <th class="p-2.5 border-b t-border cell-nowrap">Role</th>
+                      <th class="p-2.5 border-b t-border cell-nowrap text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${state.users.map(usr => `
+                      <tr class="border-b t-border last:border-b-0">
+                        <td class="p-2.5 font-bold">${esc(usr.name)}</td>
+                        <td class="p-2.5 cell-nowrap font-mono">${esc(usr.username)}</td>
+                        <td class="p-2.5 cell-nowrap"><span class="px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase ${usr.role === 'admin' ? 'bg-emerald-500/15 text-emerald-600' : 't-subtle border'}">${esc(usr.role || 'staff')}</span></td>
+                        <td class="p-2.5 cell-nowrap text-right">
+                          <button type="button" data-action="edit-user" data-id="${esc(usr.id)}" class="px-2 py-1 rounded-lg t-subtle border text-[11px] font-bold mr-1">Edit</button>
+                          ${usr.id !== u?.id ? `<button type="button" data-action="delete-user" data-id="${esc(usr.id)}" class="px-2 py-1 rounded-lg bg-rose-500/10 text-rose-600 text-[11px] font-bold">Hapus</button>` : '<span class="text-[10px] t-muted">Aktif</span>'}
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            ` : ''}
 
             <div class="t-surface border rounded-2xl p-4 space-y-3">
               <h2 class="text-sm font-extrabold">Firebase Realtime Database & URL Tanam</h2>
@@ -1683,13 +2412,14 @@
       function renderModal() {
         const container = document.getElementById('modalContainer');
         if (!container) return;
+        closeDropdownPortal();
         if (!ui.modal) { container.innerHTML = ''; return; }
 
         if (ui.modal.type === 'item') {
           const d = ui.modal.data;
           container.innerHTML = `
-            <div class="fixed inset-0 z-[9000] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" data-action="close-modal-backdrop">
-              <div class="w-full max-w-lg t-surface border rounded-2xl shadow-2xl p-5 space-y-3 max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
+            <div class="fixed inset-0 z-[9000] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" data-action="close-modal-backdrop">
+              <div class="w-full max-w-lg t-surface border rounded-2xl shadow-2xl p-5 space-y-3 max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center justify-between">
                   <h3 class="text-sm font-extrabold">${d.id ? 'Edit Barang' : 'Tambah Barang Baru'}</h3>
                   <button type="button" data-action="close-modal" class="w-8 h-8 rounded-lg t-subtle border font-bold">&times;</button>
@@ -1697,12 +2427,19 @@
                 <form id="itemModalForm" class="space-y-3">
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label class="block text-[11px] font-bold mb-1">SKU (kosong = otomatis)</label>
-                      <input type="text" name="sku" value="${esc(d.sku || '')}" class="t-input w-full px-3 py-2 rounded-xl text-xs font-semibold" />
+                      <label class="block text-[11px] font-bold mb-1">SKU ${state.automations.autoSku ? '(otomatis)' : ''}</label>
+                      <div class="flex gap-1.5">
+                        <input type="text" id="modalSkuInput" name="sku" value="${esc(d.sku || '')}" placeholder="Klik Acak / otomatis" class="t-input w-full px-3 py-2 rounded-xl text-xs font-mono font-semibold" />
+                        <button type="button" data-action="regen-sku" title="Generate SKU Otomatis" class="px-2.5 py-2 rounded-xl t-subtle border text-[11px] font-bold shrink-0">Acak</button>
+                      </div>
                     </div>
                     <div>
                       <label class="block text-[11px] font-bold mb-1">Kategori</label>
-                      <input type="text" name="category" value="${esc(d.category || 'Umum')}" class="t-input w-full px-3 py-2 rounded-xl text-xs font-semibold" />
+                      ${renderDropdown({
+                        id: 'modalItemCategory',
+                        value: d.category || 'Umum',
+                        options: getAllCategories().map(c => ({ value: c, label: c }))
+                      })}
                     </div>
                   </div>
                   <div>
@@ -1715,7 +2452,7 @@
                       ${renderDropdown({
                         id: 'modalItemSatKemasan',
                         value: d.satuanKemasan || 'Dus',
-                        options: ['Dus', 'Pak', 'Box', 'Karung', 'Bal', 'Rim', 'Botol'].map(x => ({ value: x, label: x }))
+                        options: getAllPackUnits().map(x => ({ value: x, label: x }))
                       })}
                     </div>
                     <div>
@@ -1727,17 +2464,23 @@
                       ${renderDropdown({
                         id: 'modalItemSatIsi',
                         value: d.satuanIsi || 'Pcs',
-                        options: ['Pcs', 'Bungkus', 'Sachet', 'Lembar', 'Unit', 'Kg', 'Liter'].map(x => ({ value: x, label: x }))
+                        options: getAllIsiUnits().map(x => ({ value: x, label: x }))
                       })}
                     </div>
                   </div>
-                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label class="block text-[11px] font-bold mb-1">Stok Awal (Isi)</label>
-                      <input type="number" name="stockPieces" min="0" value="${num(d.stockPieces, 0)}" class="t-input w-full px-3 py-2 rounded-xl text-xs font-semibold" />
+                      <label class="block text-[11px] font-bold mb-1">Stok Kemasan (${esc(d.satuanKemasan || 'Dus')})</label>
+                      <input type="number" id="modalStockPacks" name="stockPacks" min="0" value="${Math.floor(Math.max(0, num(d.stockPieces, 0)) / Math.max(1, num(d.isiPerKemasan, 1)))}" class="t-input w-full px-3 py-2 rounded-xl text-xs font-semibold" />
                     </div>
                     <div>
-                      <label class="block text-[11px] font-bold mb-1">Batas Stok Kemasan</label>
+                      <label class="block text-[11px] font-bold mb-1">Stok Isi Kemasan / Sisa (${esc(d.satuanIsi || 'Pcs')})</label>
+                      <input type="number" id="modalStockUnits" name="stockUnits" min="0" value="${Math.max(0, num(d.stockPieces, 0)) % Math.max(1, num(d.isiPerKemasan, 1))}" class="t-input w-full px-3 py-2 rounded-xl text-xs font-semibold" />
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label class="block text-[11px] font-bold mb-1">Batas Minimal (Kemasan)</label>
                       <input type="number" name="minPackThreshold" min="0" value="${num(d.minPackThreshold, 1)}" class="t-input w-full px-3 py-2 rounded-xl text-xs font-semibold" />
                     </div>
                     <div>
@@ -1753,11 +2496,169 @@
               </div>
             </div>
           `;
+        } else if (ui.modal.type === 'category') {
+          const d = ui.modal.data || {};
+          container.innerHTML = `
+            <div class="fixed inset-0 z-[9000] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" data-action="close-modal-backdrop">
+              <div class="w-full max-w-md t-surface border rounded-2xl shadow-2xl p-5 space-y-3">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-extrabold">Edit Nama Kategori</h3>
+                  <button type="button" data-action="close-modal" class="w-8 h-8 rounded-lg t-subtle border font-bold">&times;</button>
+                </div>
+                <form id="categoryEditForm" class="space-y-3">
+                  <div>
+                    <label class="block text-[11px] font-bold mb-1">Nama Kategori Baru</label>
+                    <input type="text" name="newName" required value="${esc(d.oldName || '')}" class="t-input w-full px-3 py-2.5 rounded-xl text-xs font-semibold" />
+                  </div>
+                  <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" data-action="close-modal" class="px-4 py-2 rounded-xl t-subtle border text-xs font-bold">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl t-accent text-xs font-extrabold">Simpan Perubahan</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          `;
+        } else if (ui.modal.type === 'promo') {
+          const d = ui.modal.data || {};
+          const pType = d.type || 'FREE';
+          container.innerHTML = `
+            <div class="fixed inset-0 z-[9000] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" data-action="close-modal-backdrop">
+              <div class="w-full max-w-lg t-surface border rounded-2xl shadow-2xl p-5 space-y-3 max-h-[90vh] overflow-y-auto">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-extrabold">${d.id ? 'Edit Promo Barang' : 'Tambah Promo Barang'}</h3>
+                  <button type="button" data-action="close-modal" class="w-8 h-8 rounded-lg t-subtle border font-bold">&times;</button>
+                </div>
+                <form id="promoModalForm" class="space-y-3">
+                  <div>
+                    <label class="block text-[11px] font-bold mb-1">Nama Promo</label>
+                    <input type="text" name="name" required value="${esc(d.name || '')}" placeholder="Contoh: Diskon Akhir Tahun 10%" class="t-input w-full px-3 py-2.5 rounded-xl text-xs font-semibold" />
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label class="block text-[11px] font-bold mb-1">Jenis Promo</label>
+                      ${renderDropdown({
+                        id: 'modalPromoType',
+                        value: pType,
+                        options: [
+                          { value: 'FREE', label: 'Beli X Gratis Y' },
+                          { value: 'PERCENT', label: 'Diskon Persen (%)' },
+                          { value: 'AMOUNT', label: 'Potongan Nominal (Rp)' }
+                        ]
+                      })}
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-bold mb-1">Berlaku Untuk</label>
+                      ${renderDropdown({
+                        id: 'modalPromoItemId',
+                        value: d.itemId || '',
+                        placeholder: 'Semua Barang',
+                        options: [
+                          { value: '', label: 'Semua Barang' },
+                          ...state.items.map(i => ({ value: i.id, label: `${i.name} (${i.sku || '-'})` }))
+                        ]
+                      })}
+                    </div>
+                  </div>
+                  ${pType === 'FREE' ? `
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="block text-[11px] font-bold mb-1">Beli (Qty)</label>
+                        <input type="number" name="buyQty" required min="1" value="${num(d.buyQty, 1)}" class="t-input w-full px-3 py-2 rounded-xl text-xs font-semibold" />
+                      </div>
+                      <div>
+                        <label class="block text-[11px] font-bold mb-1">Gratis (Qty)</label>
+                        <input type="number" name="freeQty" required min="1" value="${num(d.freeQty, 1)}" class="t-input w-full px-3 py-2 rounded-xl text-xs font-semibold" />
+                      </div>
+                    </div>
+                  ` : `
+                    <div>
+                      <label class="block text-[11px] font-bold mb-1">${pType === 'PERCENT' ? 'Persentase Diskon (%)' : 'Nominal Potongan (Rp)'}</label>
+                      <input type="number" name="value" required min="1" ${pType === 'PERCENT' ? 'max="100"' : ''} value="${num(d.value, pType === 'PERCENT' ? 10 : 5000)}" class="t-input w-full px-3 py-2 rounded-xl text-xs font-semibold" />
+                    </div>
+                  `}
+                  <div class="grid grid-cols-2 gap-3">
+                    <div>
+                      <label class="block text-[11px] font-bold mb-1">Tanggal Mulai (Opsional)</label>
+                      <input type="date" name="startDate" value="${esc(d.startDate || '')}" class="t-input w-full px-3 py-2 rounded-xl text-xs font-semibold" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-bold mb-1">Tanggal Selesai (Opsional)</label>
+                      <input type="date" name="endDate" value="${esc(d.endDate || '')}" class="t-input w-full px-3 py-2 rounded-xl text-xs font-semibold" />
+                    </div>
+                  </div>
+                  <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" data-action="close-modal" class="px-4 py-2 rounded-xl t-subtle border text-xs font-bold">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl t-accent text-xs font-extrabold">Simpan Promo</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          `;
+        } else if (ui.modal.type === 'unit') {
+          const d = ui.modal.data || {};
+          const title = d.kind === 'pack' ? 'Edit Jenis Kemasan' : 'Edit Satuan Isi Kemasan';
+          container.innerHTML = `
+            <div class="fixed inset-0 z-[9000] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" data-action="close-modal-backdrop">
+              <div class="w-full max-w-md t-surface border rounded-2xl shadow-2xl p-5 space-y-3">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-extrabold">${title}</h3>
+                  <button type="button" data-action="close-modal" class="w-8 h-8 rounded-lg t-subtle border font-bold">&times;</button>
+                </div>
+                <form id="unitEditForm" class="space-y-3">
+                  <div>
+                    <label class="block text-[11px] font-bold mb-1">Nama Satuan Baru</label>
+                    <input type="text" name="newName" required value="${esc(d.oldName || '')}" class="t-input w-full px-3 py-2.5 rounded-xl text-xs font-semibold" />
+                  </div>
+                  <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" data-action="close-modal" class="px-4 py-2 rounded-xl t-subtle border text-xs font-bold">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl t-accent text-xs font-extrabold">Simpan Perubahan</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          `;
+        } else if (ui.modal.type === 'user') {
+          const d = ui.modal.data || {};
+          container.innerHTML = `
+            <div class="fixed inset-0 z-[9000] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" data-action="close-modal-backdrop">
+              <div class="w-full max-w-md t-surface border rounded-2xl shadow-2xl p-5 space-y-3">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-extrabold">${d.id ? 'Edit Akun Pengguna' : 'Tambah Akun Pengguna'}</h3>
+                  <button type="button" data-action="close-modal" class="w-8 h-8 rounded-lg t-subtle border font-bold">&times;</button>
+                </div>
+                <form id="userModalForm" class="space-y-3">
+                  <div>
+                    <label class="block text-[11px] font-bold mb-1">Nama Lengkap</label>
+                    <input type="text" name="name" required value="${esc(d.name || '')}" class="t-input w-full px-3 py-2 rounded-xl text-xs font-semibold" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold mb-1">Username</label>
+                    <input type="text" name="username" required value="${esc(d.username || '')}" class="t-input w-full px-3 py-2 rounded-xl text-xs font-semibold" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold mb-1">Password ${d.id ? '(kosongkan jika tidak diubah)' : ''}</label>
+                    <input type="password" name="password" ${d.id ? '' : 'required minlength="4"'} class="t-input w-full px-3 py-2 rounded-xl text-xs font-semibold" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold mb-1">Role / Hak Akses</label>
+                    <select name="role" class="t-input w-full px-3 py-2 rounded-xl text-xs font-bold">
+                      <option value="staff" ${d.role !== 'admin' ? 'selected' : ''}>Staff (Dashboard, Masuk, Keluar, Checker)</option>
+                      <option value="admin" ${d.role === 'admin' ? 'selected' : ''}>Admin (Akses Penuh)</option>
+                    </select>
+                  </div>
+                  <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" data-action="close-modal" class="px-4 py-2 rounded-xl t-subtle border text-xs font-bold">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl t-accent text-xs font-extrabold">Simpan Akun</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          `;
         } else if (ui.modal.type === 'urlTanam') {
           const embedded = buildEmbeddedUrl(dbUrl);
           container.innerHTML = `
-            <div class="fixed inset-0 z-[9000] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" data-action="close-modal-backdrop">
-              <div class="w-full max-w-md t-surface border rounded-2xl shadow-2xl p-5 space-y-3 max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
+            <div class="fixed inset-0 z-[9000] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" data-action="close-modal-backdrop">
+              <div class="w-full max-w-md t-surface border rounded-2xl shadow-2xl p-5 space-y-3 max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center justify-between">
                   <h3 class="text-sm font-extrabold">Pasang URL Tanam Firebase</h3>
                   <button type="button" data-action="close-modal" class="w-8 h-8 rounded-lg t-subtle border font-bold">&times;</button>
@@ -1794,7 +2695,7 @@
       function renderApp() {
         const root = document.getElementById('appRoot');
         if (!root) return;
-        document.documentElement.setAttribute('data-theme', state.app.theme || 'emerald');
+        applyVisualSettings();
 
         if (!currentUser()) {
           root.innerHTML = renderAuthView();
@@ -1803,6 +2704,10 @@
           return;
         }
 
+        const allowedNav = getAllowedNavItems();
+        if (!allowedNav.some(n => n.id === ui.route)) {
+          ui.route = 'dashboard';
+        }
         let mainContent = '';
         if (ui.route === 'dashboard') mainContent = renderDashboardView();
         else if (ui.route === 'in') mainContent = renderInView();
@@ -1811,6 +2716,9 @@
         else if (ui.route === 'checker') mainContent = renderCheckerView();
         else if (ui.route === 'pos') mainContent = renderPosView();
         else if (ui.route === 'master') mainContent = renderMasterView();
+        else if (ui.route === 'categories') mainContent = renderCategoriesView();
+        else if (ui.route === 'units') mainContent = renderUnitsView();
+        else if (ui.route === 'promos') mainContent = renderPromosView();
         else if (ui.route === 'auto') mainContent = renderAutoView();
         else if (ui.route === 'calendar') mainContent = renderCalendarView();
         else if (ui.route === 'dbinput') mainContent = renderDbInputView();
@@ -1823,7 +2731,7 @@
         root.innerHTML = `
           <div class="min-h-screen flex">
             <!-- Desktop Sidebar -->
-            <aside class="hidden md:flex flex-col border-r t-surface transition-all duration-200 ${sbCollapsed ? 'w-0 overflow-hidden border-r-0' : 'w-64 shrink-0'} no-print">
+            <aside class="hidden md:flex flex-col border-r t-surface transition-all duration-200 ${sbCollapsed ? 'w-0 overflow-hidden border-r-0 pointer-events-none' : 'w-64 shrink-0'} no-print">
               <div class="h-16 px-4 border-b t-border flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2.5 min-w-0">
                   <div class="w-9 h-9 rounded-xl t-accent flex items-center justify-center shrink-0">
@@ -1836,7 +2744,7 @@
                 </button>
               </div>
               <nav class="p-3 space-y-1 flex-1 overflow-y-auto">
-                ${NAV_ITEMS.map(item => `
+                ${allowedNav.map(item => `
                   <button type="button" data-action="nav" data-route="${item.id}" class="w-full px-3 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2.5 text-left transition-colors ${ui.route === item.id ? 't-accent shadow-sm' : 'hover:bg-slate-500/10 t-muted'}">
                     <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0"></i>
                     <span class="truncate">${item.label}</span>
@@ -1855,7 +2763,7 @@
                     <button type="button" data-action="close-mobile-drawer" class="px-3 py-1.5 rounded-xl t-subtle border text-xs font-bold">Tutup &times;</button>
                   </div>
                   <div class="grid grid-cols-2 gap-2">
-                    ${NAV_ITEMS.map(item => `
+                    ${allowedNav.map(item => `
                       <button type="button" data-action="nav" data-route="${item.id}" class="p-3 rounded-xl text-xs font-bold flex items-center gap-2 text-left border t-border ${ui.route === item.id ? 't-accent border-transparent' : 't-subtle'}">
                         <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0"></i>
                         <span class="truncate">${item.label}</span>
@@ -1870,7 +2778,7 @@
             <div class="flex-1 min-w-0 flex flex-col">
               <header class="h-14 md:h-16 px-4 t-surface border-b flex items-center justify-between gap-2 sticky top-0 z-30 no-print">
                 <div class="flex items-center gap-2 min-w-0">
-                  <button type="button" data-action="toggle-sidebar" class="hidden md:inline-flex ${sbCollapsed ? '' : 'hidden'} px-3 py-2 rounded-xl t-subtle border text-xs font-bold items-center gap-1.5">
+                  <button type="button" data-action="toggle-sidebar" class="${sbCollapsed ? 'hidden md:inline-flex' : 'hidden'} px-3 py-2 rounded-xl t-subtle border text-xs font-bold items-center gap-1.5">
                     <i data-lucide="menu" class="w-4 h-4"></i> Menu
                   </button>
                   <button type="button" data-action="open-mobile-drawer" class="md:hidden px-2.5 py-2 rounded-xl t-subtle border flex items-center justify-center">
@@ -1896,7 +2804,7 @@
           ${!bnHidden ? `
             <nav id="mobileBottomNav" class="md:hidden fixed bottom-0 inset-x-0 z-40 t-surface border-t px-1 py-1.5 flex items-center justify-between shadow-lg no-print">
               <div class="flex-1 grid grid-cols-5 gap-0.5">
-                ${BOTTOM_NAV_IDS.map(id => {
+                ${BOTTOM_NAV_IDS.filter(id => allowedNav.some(n => n.id === id)).map(id => {
                   const item = NAV_ITEMS.find(n => n.id === id);
                   const active = ui.route === id;
                   return `
@@ -1917,28 +2825,21 @@
         `;
 
         if (window.lucide) lucide.createIcons();
+        enhanceSortableTables();
         renderModal();
       }
 
       /* ======================== EVENT DELEGATION ======================== */
-      let touchStartY = 0;
-      document.addEventListener('touchstart', (e) => {
-        touchStartY = e.touches && e.touches[0] ? e.touches[0].clientY : 0;
-      }, { passive: true });
-
       document.addEventListener('click', (e) => {
-        // Dropdown Portal Option
         const ddOpt = e.target.closest('[data-dd-option]');
         if (ddOpt) {
           handleDropdownSelect(ddOpt.getAttribute('data-dd-id'), ddOpt.getAttribute('data-dd-value'));
           return;
         }
-        // Dropdown Portal Backdrop
         if (e.target.id === 'dropdownPortalBackdrop') {
           closeDropdownPortal();
           return;
         }
-        // Dropdown Trigger
         const ddTrig = e.target.closest('[data-dd-trigger]');
         if (ddTrig) {
           e.preventDefault();
@@ -1948,6 +2849,19 @@
           return;
         }
 
+        const sortTh = e.target.closest('th.sortable-th');
+        if (sortTh) {
+          const table = sortTh.closest('table.auto-table');
+          const colIdx = Number(sortTh.getAttribute('data-sort-col'));
+          const key = sortTh.getAttribute('data-sort-key');
+          if (table && key && !Number.isNaN(colIdx)) {
+            const cur = tableSortState[key];
+            const nextDir = (cur && cur.col === colIdx && cur.dir === 'asc') ? 'desc' : 'asc';
+            tableSortState[key] = { col: colIdx, dir: nextDir };
+            enhanceSortableTables();
+          }
+          return;
+        }
         const actEl = e.target.closest('[data-action]');
         if (!actEl) return;
         const action = actEl.getAttribute('data-action');
@@ -1971,19 +2885,35 @@
         if (action === 'hide-bottom-nav') { state.settings.bottomNavHidden = true; saveState(true); renderApp(); return; }
         if (action === 'show-bottom-nav') { state.settings.bottomNavHidden = false; saveState(true); renderApp(); return; }
         if (action === 'open-url-tanam-modal') { ui.modal = { type: 'urlTanam' }; renderModal(); return; }
-        if (action === 'close-modal' || action === 'close-modal-backdrop') { ui.modal = null; renderModal(); return; }
+        if (action === 'close-modal') { ui.modal = null; renderModal(); return; }
+        if (action === 'close-modal-backdrop') {
+          if (e.target === actEl) { ui.modal = null; renderModal(); }
+          return;
+        }
         if (action === 'pull-firebase') { pullFromFirebase(false); return; }
         if (action === 'push-firebase') { pushToFirebase(false); return; }
         if (action === 'detach-url') { saveDbUrl(''); ui.modal = null; showToast('URL Firebase dilepas.', 'info'); renderApp(); return; }
         if (action === 'copy-url-tanam') {
           const url = buildEmbeddedUrl(dbUrl);
-          const ta = document.createElement('textarea');
-          ta.value = url;
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand('copy');
-          ta.remove();
-          showToast('Link URL Tanam disalin!', 'success');
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(() => showToast('Link URL Tanam disalin!', 'success')).catch(() => {
+              const ta = document.createElement('textarea');
+              ta.value = url;
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand('copy');
+              ta.remove();
+              showToast('Link URL Tanam disalin!', 'success');
+            });
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = url;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+            showToast('Link URL Tanam disalin!', 'success');
+          }
           return;
         }
 
@@ -1993,7 +2923,7 @@
           const id = actEl.getAttribute('data-id');
           let currentVal = '';
           if (scope === 'in' || scope === 'out') currentVal = state.transactions.find(x => x.id === id)?.note || '';
-          else if (scope === 'returns') currentVal = state.returns.find(x => x.id === id)?.reason || '';
+          else if (scope === 'returns') currentVal = state.returns.find(r => r.id === id)?.reason || '';
           else if (scope === 'checker') currentVal = state.checkerLogs.find(x => x.id === id)?.note || '';
           ui.inlineNoteEdit = { scope, id, value: currentVal };
           renderApp();
@@ -2008,8 +2938,86 @@
 
         // Items
         if (action === 'open-item-modal') {
-          ui.modal = { type: 'item', data: { satuanKemasan: 'Dus', isiPerKemasan: 12, satuanIsi: 'Pcs', minPackThreshold: 1, stockPieces: 0, sellPricePerPack: 0 } };
+          const defCat = getAllCategories()[0] || 'Umum';
+          ui.modal = {
+            type: 'item',
+            data: {
+              category: defCat,
+              sku: state.automations.autoSku ? generateAutoSku('BRG', defCat) : '',
+              skuManual: false,
+              satuanKemasan: 'Dus',
+              isiPerKemasan: 12,
+              satuanIsi: 'Pcs',
+              minPackThreshold: 1,
+              stockPieces: 0,
+              sellPricePerPack: 0
+            }
+          };
           renderModal();
+          return;
+        }
+        if (action === 'regen-sku' && ui.modal) {
+          const nm = document.querySelector('#itemModalForm input[name="name"]')?.value || ui.modal.data.name || 'BRG';
+          const cat = ui.modal.data.category || 'Umum';
+          const nextSku = generateAutoSku(nm, cat);
+          ui.modal.data.sku = nextSku;
+          ui.modal.data.skuManual = false;
+          const inp = document.getElementById('modalSkuInput');
+          if (inp) inp.value = nextSku;
+          return;
+        }
+        if (action === 'edit-unit') {
+          const kind = actEl.getAttribute('data-kind');
+          const oldName = actEl.getAttribute('data-name');
+          if (kind && oldName) {
+            ui.modal = { type: 'unit', data: { kind, oldName } };
+            renderModal();
+          }
+          return;
+        }
+        if (action === 'delete-unit') {
+          const kind = actEl.getAttribute('data-kind');
+          const unitName = actEl.getAttribute('data-name');
+          if (!kind || !unitName) return;
+          if (kind === 'pack') {
+            const list = getAllPackUnits();
+            if (list.length <= 1) { showToast('Minimal harus ada 1 jenis kemasan.', 'warning'); return; }
+            const remaining = list.filter(x => x !== unitName);
+            const fallback = remaining[0];
+            state.packUnits = remaining;
+            state.items.forEach(it => { if (it.satuanKemasan === unitName) it.satuanKemasan = fallback; });
+            showToast(`Jenis kemasan "${unitName}" dihapus.`, 'info');
+          } else {
+            const list = getAllIsiUnits();
+            if (list.length <= 1) { showToast('Minimal harus ada 1 satuan isi.', 'warning'); return; }
+            const remaining = list.filter(x => x !== unitName);
+            const fallback = remaining[0];
+            state.isiUnits = remaining;
+            state.items.forEach(it => { if (it.satuanIsi === unitName) it.satuanIsi = fallback; });
+            showToast(`Satuan isi "${unitName}" dihapus.`, 'info');
+          }
+          saveState();
+          renderApp();
+          return;
+        }
+        if (action === 'edit-category') {
+          const catName = actEl.getAttribute('data-name');
+          if (catName && catName !== 'Umum') {
+            ui.modal = { type: 'category', data: { oldName: catName } };
+            renderModal();
+          }
+          return;
+        }
+        if (action === 'delete-category') {
+          const catName = actEl.getAttribute('data-name');
+          if (catName && catName !== 'Umum') {
+            state.categories = getAllCategories().filter(c => c !== catName);
+            state.items.forEach(it => { if (it.category === catName) it.category = 'Umum'; });
+            if (ui.dashCategory === catName) ui.dashCategory = 'SEMUA';
+            saveState();
+            showToast(`Kategori "${catName}" dihapus (barang dipindah ke Umum).`, 'info');
+            renderApp();
+          }
           return;
         }
         if (action === 'edit-item') {
@@ -2020,6 +3028,10 @@
         if (action === 'delete-item') {
           const id = actEl.getAttribute('data-id');
           state.items = state.items.filter(x => x.id !== id);
+          if (ui.inItemId === id) ui.inItemId = '';
+          if (ui.outItemId === id) ui.outItemId = '';
+          if (ui.retItemId === id) ui.retItemId = '';
+          if (ui.posItemId === id) ui.posItemId = '';
           saveState();
           showToast('Barang dihapus.', 'info');
           renderApp();
@@ -2032,7 +3044,9 @@
           if (it && inp) {
             const packPrice = Math.max(0, num(inp.value));
             it.sellPricePerPack = packPrice;
-            it.sellPricePerUnit = packPrice / Math.max(1, num(it.isiPerKemasan, 1));
+            if (state.automations.autoPricePerUnit) {
+              it.sellPricePerUnit = packPrice / Math.max(1, num(it.isiPerKemasan, 1));
+            }
             saveState();
             showToast('Harga diperbarui!', 'success');
             renderApp();
@@ -2061,10 +3075,14 @@
           const id = actEl.getAttribute('data-id');
           const it = state.items.find(x => x.id === id);
           if (!it) return;
-          const physInp = document.querySelector(`[data-checker-phys="${id}"]`);
+          const packInp = document.querySelector(`[data-checker-pack="${id}"]`);
+          const unitInp = document.querySelector(`[data-checker-unit="${id}"]`);
           const noteInp = document.querySelector(`[data-checker-note="${id}"]`);
+          const isiPer = Math.max(1, num(it.isiPerKemasan, 1));
           const sys = Math.round(num(it.stockPieces));
-          const phys = Math.max(0, Math.round(num(physInp?.value, sys)));
+          const physPack = Math.max(0, Math.round(num(packInp?.value, 0)));
+          const physUnit = Math.max(0, Math.round(num(unitInp?.value, 0)));
+          const phys = (packInp || unitInp) ? (physPack * isiPer + physUnit) : sys;
           const diff = phys - sys;
           const note = (noteInp?.value || '').trim();
           const logId = uid('chk');
@@ -2081,7 +3099,7 @@
             note
           });
 
-          if (diff !== 0) {
+          if (diff !== 0 && state.automations.autoCheckerAdjust) {
             it.stockPieces = phys;
             const isOut = diff < 0;
             const prefix = isOut ? '[CHECKER - SELISIH KURANG]' : '[CHECKER - SELISIH LEBIH]';
@@ -2099,6 +3117,8 @@
               byUser: currentUser()?.name || '-'
             });
             showToast(`Selisih ${diff > 0 ? '+' + diff + ' → Barang Masuk' : diff + ' → Barang Keluar'}`, 'success');
+          } else if (diff !== 0) {
+            showToast('Selisih dicatat (penyesuaian otomatis nonaktif).', 'info');
           } else {
             showToast('Stok sesuai (tidak ada selisih).', 'info');
           }
@@ -2115,11 +3135,25 @@
         }
         if (action === 'pos-checkout') {
           if (!ui.posCart.length) { showToast('Keranjang masih kosong.', 'warning'); return; }
+          const neededByItem = {};
+          for (const c of ui.posCart) {
+            const pcs = num(c.totalPieces, num(c.qty) + num(c.freeQty));
+            neededByItem[c.itemId] = (neededByItem[c.itemId] || 0) + pcs;
+          }
+          for (const [itemId, need] of Object.entries(neededByItem)) {
+            const it = state.items.find(x => x.id === itemId);
+            if (!it || num(it.stockPieces) < need) {
+              showToast(`Stok "${it?.name || 'Barang'}" tidak mencukupi (butuh ${need} ${it?.satuanIsi || 'Pcs'}, tersedia ${num(it?.stockPieces)}).`, 'error');
+              return;
+            }
+          }
+
           const total = ui.posCart.reduce((s, c) => s + num(c.subtotal), 0);
           for (const c of ui.posCart) {
             const it = state.items.find(x => x.id === c.itemId);
-            const totalOut = c.qty + c.freeQty;
-            if (it) it.stockPieces = Math.max(0, num(it.stockPieces) - totalOut);
+            const totalOutPieces = num(c.totalPieces, num(c.qty) + num(c.freeQty));
+            const uLabel = c.unitLabel || c.satuanIsi || 'Pcs';
+            if (it) it.stockPieces = Math.max(0, num(it.stockPieces) - totalOutPieces);
             state.transactions.push({
               id: uid('tx'),
               type: 'out',
@@ -2127,9 +3161,9 @@
               time: nowTime(),
               itemId: c.itemId,
               itemName: c.name,
-              qtyPieces: totalOut,
-              qtyLabel: `${totalOut} ${c.satuanIsi}`,
-              note: `[POS] Terjual ${c.qty}${c.freeQty > 0 ? ` + Gratis ${c.freeQty}` : ''}`,
+              qtyPieces: totalOutPieces,
+              qtyLabel: it ? formatQtyLabel(totalOutPieces, it) : `${c.qty + c.freeQty} ${uLabel}`,
+              note: `[POS] Terjual ${c.qty} ${uLabel}${c.freeQty > 0 ? ` + Gratis ${c.freeQty} ${uLabel}` : ''}`,
               byUser: currentUser()?.name || '-'
             });
           }
@@ -2140,9 +3174,33 @@
           renderApp();
           return;
         }
+        if (action === 'open-promo-modal') {
+          ui.modal = { type: 'promo', data: { type: 'FREE', buyQty: 10, freeQty: 1, itemId: '', active: true } };
+          renderModal();
+          return;
+        }
+        if (action === 'edit-promo') {
+          const p = state.promos.find(x => x.id === actEl.getAttribute('data-id'));
+          if (p) {
+            ui.modal = { type: 'promo', data: { ...p } };
+            renderModal();
+          }
+          return;
+        }
+        if (action === 'toggle-promo') {
+          const p = state.promos.find(x => x.id === actEl.getAttribute('data-id'));
+          if (p) {
+            p.active = p.active === false ? true : false;
+            saveState();
+            showToast(`Promo "${p.name}" ${p.active ? 'diaktifkan' : 'dinonaktifkan'}.`, 'info');
+            renderApp();
+          }
+          return;
+        }
         if (action === 'delete-promo') {
           const id = actEl.getAttribute('data-id');
           state.promos = state.promos.filter(p => p.id !== id);
+          if (ui.posPromoId === id) ui.posPromoId = '';
           saveState();
           renderApp();
           return;
@@ -2184,8 +3242,41 @@
           state.checkerLogs = [];
           state.sales = [];
           state.promos = [];
+          ui.posCart = [];
+          ui.inItemId = '';
+          ui.outItemId = '';
+          ui.retItemId = '';
+          ui.posItemId = '';
           saveState();
           showToast('Seluruh data inventaris direset.', 'info');
+          renderApp();
+          return;
+        }
+        if (action === 'run-export') {
+          const ds = document.getElementById('exportDatasetSelect')?.value || 'items';
+          const fmt = actEl.getAttribute('data-format') || 'csv';
+          runExport(ds, fmt);
+          return;
+        }
+        if (action === 'open-user-modal') {
+          if (!isAdmin()) { showToast('Hanya admin yang bisa mengelola akun.', 'error'); return; }
+          ui.modal = { type: 'user', data: { role: 'staff' } };
+          renderModal();
+          return;
+        }
+        if (action === 'edit-user') {
+          if (!isAdmin()) return;
+          const usr = state.users.find(x => x.id === actEl.getAttribute('data-id'));
+          if (usr) { ui.modal = { type: 'user', data: { ...usr } }; renderModal(); }
+          return;
+        }
+        if (action === 'delete-user') {
+          if (!isAdmin()) return;
+          const id = actEl.getAttribute('data-id');
+          if (id === currentUser()?.id) { showToast('Tidak bisa menghapus akun yang sedang aktif.', 'warning'); return; }
+          state.users = state.users.filter(x => x.id !== id);
+          saveState();
+          showToast('Akun dihapus.', 'info');
           renderApp();
           return;
         }
@@ -2253,18 +3344,21 @@
           const name = String(fd.get('name') || '').trim();
           const isiPer = Math.max(1, num(fd.get('isiPerKemasan'), 1));
           const packPrice = Math.max(0, num(fd.get('sellPricePerPack'), 0));
+          const rawSku = String(fd.get('sku') || '').trim();
           const obj = {
             id: d.id || uid('itm'),
-            sku: String(fd.get('sku') || '').trim() || generateAutoSku(name),
+            sku: rawSku || (state.automations.autoSku ? generateAutoSku(name, d.category || 'Umum') : ''),
             name,
-            category: String(fd.get('category') || 'Umum').trim(),
+            category: String(d.category || 'Umum').trim(),
             satuanKemasan: d.satuanKemasan || 'Dus',
             isiPerKemasan: isiPer,
             satuanIsi: d.satuanIsi || 'Pcs',
-            stockPieces: Math.max(0, num(fd.get('stockPieces'), 0)),
+            stockPieces: Math.max(0, num(fd.get('stockPacks'), 0)) * isiPer + Math.max(0, num(fd.get('stockUnits'), 0)),
             minPackThreshold: Math.max(0, num(fd.get('minPackThreshold'), 1)),
             sellPricePerPack: packPrice,
-            sellPricePerUnit: packPrice / isiPer
+            sellPricePerUnit: state.automations.autoPricePerUnit
+              ? (packPrice / isiPer)
+              : num(d.sellPricePerUnit, packPrice / isiPer)
           };
           if (d.id) {
             const idx = state.items.findIndex(x => x.id === d.id);
@@ -2377,10 +3471,197 @@
           const it = state.items.find(x => x.id === ui.posItemId);
           if (!it) { showToast('Pilih barang.', 'warning'); return; }
           const qty = Math.max(1, num(new FormData(e.target).get('qty'), 1));
+          const isPack = ui.posUnitMode === 'pack';
+          const isiPer = Math.max(1, num(it.isiPerKemasan, 1));
+          const multiplier = isPack ? isiPer : 1;
+          const unitLabel = isPack ? (it.satuanKemasan || 'Kemasan') : (it.satuanIsi || 'Pcs');
           const promo = state.promos.find(p => p.id === ui.posPromoId);
-          const freeQty = promo ? Math.floor(qty / Math.max(1, num(promo.buyQty, 1))) * Math.max(0, num(promo.freeQty, 0)) : 0;
-          const unitPrice = num(it.sellPricePerUnit, num(it.sellPricePerPack) / Math.max(1, num(it.isiPerKemasan, 1)));
-          ui.posCart.push({ itemId: it.id, name: it.name, satuanIsi: it.satuanIsi || 'Pcs', qty, freeQty, subtotal: qty * unitPrice });
+          const pType = promo ? (promo.type || 'FREE') : '';
+          const freeQty = (promo && pType === 'FREE') ? Math.floor(qty / Math.max(1, num(promo.buyQty, 1))) * Math.max(0, num(promo.freeQty, 0)) : 0;
+          const totalPieces = (qty + freeQty) * multiplier;
+          const alreadyInCartPieces = ui.posCart
+            .filter(c => c.itemId === it.id)
+            .reduce((s, c) => s + num(c.totalPieces, num(c.qty) + num(c.freeQty)), 0);
+          const needPieces = alreadyInCartPieces + totalPieces;
+          if (needPieces > num(it.stockPieces)) {
+            showToast(`Stok tidak cukup! Tersedia ${formatStock(it.stockPieces, it)} (${num(it.stockPieces)} ${it.satuanIsi || 'Pcs'}), butuh ${needPieces} ${it.satuanIsi || 'Pcs'}.`, 'error');
+            return;
+          }
+          const unitPrice = isPack
+            ? num(it.sellPricePerPack)
+            : num(it.sellPricePerUnit, num(it.sellPricePerPack) / isiPer);
+          const gross = qty * unitPrice;
+          let discount = 0;
+          if (promo && pType === 'PERCENT') discount = gross * Math.min(100, Math.max(0, num(promo.value, 0))) / 100;
+          else if (promo && pType === 'AMOUNT') discount = Math.min(gross, Math.max(0, num(promo.value, 0)));
+          ui.posCart.push({
+            itemId: it.id,
+            name: it.name,
+            satuanIsi: it.satuanIsi || 'Pcs',
+            unitMode: isPack ? 'pack' : 'unit',
+            unitLabel,
+            multiplier,
+            totalPieces,
+            qty,
+            freeQty,
+            discount,
+            subtotal: Math.max(0, gross - discount)
+          });
+          renderApp();
+          return;
+        }
+        if (id === 'packUnitAddForm') {
+          e.preventDefault();
+          const name = String(new FormData(e.target).get('unitName') || '').trim();
+          if (!name) return;
+          const existing = getAllPackUnits();
+          if (existing.some(u => u.toLowerCase() === name.toLowerCase())) {
+            showToast('Jenis kemasan sudah ada.', 'warning');
+            return;
+          }
+          state.packUnits = [...existing, name];
+          saveState();
+          showToast(`Jenis kemasan "${name}" ditambahkan!`, 'success');
+          renderApp();
+          return;
+        }
+        if (id === 'isiUnitAddForm') {
+          e.preventDefault();
+          const name = String(new FormData(e.target).get('unitName') || '').trim();
+          if (!name) return;
+          const existing = getAllIsiUnits();
+          if (existing.some(u => u.toLowerCase() === name.toLowerCase())) {
+            showToast('Satuan isi sudah ada.', 'warning');
+            return;
+          }
+          state.isiUnits = [...existing, name];
+          saveState();
+          showToast(`Satuan isi "${name}" ditambahkan!`, 'success');
+          renderApp();
+          return;
+        }
+        if (id === 'unitEditForm') {
+          e.preventDefault();
+          const { kind, oldName } = ui.modal?.data || {};
+          const newName = String(new FormData(e.target).get('newName') || '').trim();
+          if (!kind || !oldName || !newName) return;
+          if (kind === 'pack') {
+            const existing = getAllPackUnits();
+            if (newName.toLowerCase() !== oldName.toLowerCase() && existing.some(u => u.toLowerCase() === newName.toLowerCase())) {
+              showToast('Nama jenis kemasan sudah ada.', 'warning');
+              return;
+            }
+            state.packUnits = existing.map(u => u === oldName ? newName : u);
+            state.items.forEach(it => { if (it.satuanKemasan === oldName) it.satuanKemasan = newName; });
+            showToast(`Jenis kemasan "${oldName}" diubah menjadi "${newName}".`, 'success');
+          } else {
+            const existing = getAllIsiUnits();
+            if (newName.toLowerCase() !== oldName.toLowerCase() && existing.some(u => u.toLowerCase() === newName.toLowerCase())) {
+              showToast('Nama satuan isi sudah ada.', 'warning');
+              return;
+            }
+            state.isiUnits = existing.map(u => u === oldName ? newName : u);
+            state.items.forEach(it => { if (it.satuanIsi === oldName) it.satuanIsi = newName; });
+            showToast(`Satuan isi "${oldName}" diubah menjadi "${newName}".`, 'success');
+          }
+          ui.modal = null;
+          saveState();
+          renderApp();
+          return;
+        }
+        if (id === 'categoryEditForm') {
+          e.preventDefault();
+          const oldName = ui.modal?.data?.oldName || '';
+          const newName = String(new FormData(e.target).get('newName') || '').trim();
+          if (!oldName || !newName) return;
+          if (newName.toLowerCase() !== oldName.toLowerCase() && getAllCategories().some(c => c.toLowerCase() === newName.toLowerCase())) {
+            showToast('Nama kategori tersebut sudah ada.', 'warning');
+            return;
+          }
+          state.categories = getAllCategories().map(c => c === oldName ? newName : c);
+          state.items.forEach(it => { if (it.category === oldName) it.category = newName; });
+          if (ui.dashCategory === oldName) ui.dashCategory = newName;
+          ui.modal = null;
+          saveState();
+          showToast(`Kategori "${oldName}" diubah menjadi "${newName}".`, 'success');
+          renderApp();
+          return;
+        }
+        if (id === 'categoryAddForm') {
+          e.preventDefault();
+          const name = String(new FormData(e.target).get('categoryName') || '').trim();
+          if (!name) return;
+          const existing = getAllCategories();
+          if (existing.some(c => c.toLowerCase() === name.toLowerCase())) {
+            showToast('Kategori sudah ada.', 'warning');
+            return;
+          }
+          state.categories = [...existing, name];
+          saveState();
+          showToast(`Kategori "${name}" ditambahkan!`, 'success');
+          renderApp();
+          return;
+        }
+        if (id === 'userModalForm') {
+          e.preventDefault();
+          if (!isAdmin()) return;
+          const fd = new FormData(e.target);
+          const d = ui.modal.data || {};
+          const name = String(fd.get('name') || '').trim();
+          const username = String(fd.get('username') || '').trim();
+          const password = String(fd.get('password') || '');
+          const role = fd.get('role') === 'admin' ? 'admin' : 'staff';
+          if (state.users.some(x => x.id !== d.id && x.username.toLowerCase() === username.toLowerCase())) {
+            showToast('Username sudah digunakan.', 'error');
+            return;
+          }
+          if (d.id) {
+            const idx = state.users.findIndex(x => x.id === d.id);
+            if (idx >= 0) {
+              state.users[idx] = {
+                ...state.users[idx],
+                name,
+                username,
+                role,
+                passHash: password ? hashSimple(password) : state.users[idx].passHash
+              };
+            }
+          } else {
+            state.users.push({ id: uid('usr'), name, username, role, passHash: hashSimple(password) });
+          }
+          ui.modal = null;
+          saveState();
+          showToast('Data akun disimpan!', 'success');
+          renderApp();
+          return;
+        }
+        if (id === 'promoModalForm') {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const d = ui.modal?.data || {};
+          const pType = d.type || 'FREE';
+          const obj = {
+            id: d.id || uid('prm'),
+            name: String(fd.get('name') || '').trim(),
+            type: pType,
+            itemId: d.itemId || '',
+            buyQty: pType === 'FREE' ? Math.max(1, num(fd.get('buyQty'), 1)) : 0,
+            freeQty: pType === 'FREE' ? Math.max(1, num(fd.get('freeQty'), 1)) : 0,
+            value: pType !== 'FREE' ? Math.max(0, num(fd.get('value'), 0)) : 0,
+            startDate: String(fd.get('startDate') || '').trim(),
+            endDate: String(fd.get('endDate') || '').trim(),
+            active: d.active !== false
+          };
+          if (d.id) {
+            const idx = state.promos.findIndex(x => x.id === d.id);
+            if (idx >= 0) state.promos[idx] = obj;
+            showToast(`Promo "${obj.name}" diperbarui!`, 'success');
+          } else {
+            state.promos.push(obj);
+            showToast(`Promo "${obj.name}" ditambahkan!`, 'success');
+          }
+          ui.modal = null;
+          saveState();
           renderApp();
           return;
         }
@@ -2404,10 +3685,37 @@
           if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
           return;
         }
-        if (e.target.matches('[data-checker-phys]')) {
-          const id = e.target.getAttribute('data-checker-phys');
+        if (e.target.id === 'masterSearchInput') {
+          ui.masterSearch = e.target.value;
+          const pos = e.target.selectionStart;
+          renderApp();
+          const inp = document.getElementById('masterSearchInput');
+          if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
+          return;
+        }
+        if (e.target.id === 'dbSearchInput') {
+          ui.dbSearch = e.target.value;
+          const pos = e.target.selectionStart;
+          renderApp();
+          const inp = document.getElementById('dbSearchInput');
+          if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
+          return;
+        }
+        if (e.target.id === 'checkerSearchInput') {
+          ui.checkerSearch = e.target.value;
+          const pos = e.target.selectionStart;
+          renderApp();
+          const inp = document.getElementById('checkerSearchInput');
+          if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
+          return;
+        }
+        if (e.target.matches('[data-checker-pack], [data-checker-unit]')) {
+          const id = e.target.getAttribute('data-checker-pack') || e.target.getAttribute('data-checker-unit');
           const sys = num(e.target.getAttribute('data-sys'));
-          const phys = Math.max(0, Math.round(num(e.target.value, sys)));
+          const isiPer = Math.max(1, num(e.target.getAttribute('data-isi'), 1));
+          const packInp = document.querySelector(`[data-checker-pack="${id}"]`);
+          const unitInp = document.querySelector(`[data-checker-unit="${id}"]`);
+          const phys = Math.max(0, Math.round(num(packInp?.value, 0))) * isiPer + Math.max(0, Math.round(num(unitInp?.value, 0)));
           const diff = phys - sys;
           const badge = document.getElementById(`checkerDiff_${id}`);
           if (badge) {
@@ -2425,21 +3733,22 @@
           return;
         }
         if (e.target.id === 'retQtyPack' || e.target.id === 'retQtyUnit') {
-          const it = state.items.find(x => x.id === ui.retItemId);
-          const prev = document.getElementById('retPreview');
-          if (it && prev) {
-            const p = num(document.getElementById('retQtyPack')?.value, 0);
-            const u = num(document.getElementById('retQtyUnit')?.value, 0);
-            const deduct = Math.max(0, p) * Math.max(1, num(it.isiPerKemasan, 1)) + Math.max(0, u);
-            const rem = num(it.stockPieces) - deduct;
-            prev.textContent = rem < 0
-              ? `Peringatan: Stok tidak cukup (Kurang ${Math.abs(rem)} ${it.satuanIsi}).`
-              : `Pengurangan: -${formatQtyLabel(deduct, it)} | Estimasi Sisa: ${formatStock(rem, it)}`;
-          }
+          updateReturnPreview();
+        }
+        if (e.target.id === 'modalSkuInput' && ui.modal) {
+          ui.modal.data.sku = e.target.value;
+          ui.modal.data.skuManual = true;
         }
       });
 
       document.addEventListener('change', (e) => {
+        if (e.target.id === 'cloudSaveToggle') {
+          state.settings.cloudSaveMode = !!e.target.checked;
+          saveState(true);
+          showToast(state.settings.cloudSaveMode ? 'Mode Hemat Cloud aktif.' : 'Mode Hemat Cloud nonaktif.', 'info');
+          renderApp();
+          return;
+        }
         if (e.target.id === 'checkerDateInput') { ui.checkerDate = e.target.value; return; }
         if (e.target.id === 'calDateInput') { ui.selectedCalDate = e.target.value; renderApp(); return; }
         if (e.target.matches('[data-auto-toggle]')) {
@@ -2456,13 +3765,14 @@
           reader.onload = () => {
             try {
               const parsed = JSON.parse(String(reader.result));
-              state = { ...DEFAULT_STATE(), ...parsed };
+              state = normalizeState(parsed);
               saveState();
               showToast('Backup JSON berhasil dipulihkan!', 'success');
               renderApp();
             } catch {
               showToast('File JSON tidak valid.', 'error');
             }
+            e.target.value = '';
           };
           reader.readAsText(file);
         }
@@ -2482,6 +3792,79 @@
       });
 
       window.addEventListener('resize', () => { if (ui.ddActive) closeDropdownPortal(); });
+
+
+      /* ======================== UNIVERSAL TABLE SORT ======================== */
+      const tableSortState = {};
+      function getTableKey(table, fallbackIdx) {
+        const route = ui.route || 'app';
+        const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.replace(/[▲▼↕]/g, '').trim()).join('|');
+        return `${route}_${fallbackIdx}_${headers}`;
+      }
+      function parseSortValue(raw) {
+        const s = String(raw || '').trim();
+        if (!s || s === '-') return { type: 'empty', val: '' };
+        // Date YYYY-MM-DD (with optional HH:MM)
+        const dm = s.match(/^(\d{4}-\d{2}-\d{2})(?:\s+(\d{2}:\d{2}))?/);
+        if (dm) return { type: 'str', val: dm[1] + ' ' + (dm[2] || '00:00') };
+        // Currency Rp / numeric with +/-
+        const cleanNum = s.replace(/Rp\s*/gi, '').replace(/\./g, '').replace(/,/g, '.').replace(/[^0-9.\-+]/g, '');
+        if (/^[+-]?\d+(\.\d+)?$/.test(cleanNum) && !/[a-zA-Z]{3,}/.test(s.replace(/Rp|Pcs|Dus|Pak|Box|Unit|Kg|Liter|Sachet|Lembar|Karung|Bal|Rim|Botol|Bungkus|Kemasan/gi, ''))) {
+          return { type: 'num', val: parseFloat(cleanNum) };
+        }
+        return { type: 'str', val: s.toLowerCase() };
+      }
+      function applyTableSort(table, colIdx, dir) {
+        const tbody = table.querySelector('tbody');
+        if (!tbody) return;
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        if (rows.length <= 1 && rows[0]?.querySelector('td[colspan]')) return;
+        rows.sort((a, b) => {
+          const ca = a.children[colIdx]?.textContent || '';
+          const cb = b.children[colIdx]?.textContent || '';
+          const va = parseSortValue(ca);
+          const vb = parseSortValue(cb);
+          if (va.type === 'empty' && vb.type !== 'empty') return 1;
+          if (vb.type === 'empty' && va.type !== 'empty') return -1;
+          let cmp = 0;
+          if (va.type === 'num' && vb.type === 'num') cmp = va.val - vb.val;
+          else cmp = String(va.val).localeCompare(String(vb.val), 'id');
+          return dir === 'asc' ? cmp : -cmp;
+        });
+        rows.forEach(r => tbody.appendChild(r));
+      }
+      function enhanceSortableTables() {
+        const tables = document.querySelectorAll('table.auto-table');
+        tables.forEach((table, tIdx) => {
+          const ths = table.querySelectorAll('thead th');
+          const key = getTableKey(table, tIdx);
+          const saved = tableSortState[key];
+          ths.forEach((th, cIdx) => {
+            const label = th.textContent.replace(/[▲▼↕]/g, '').trim().toLowerCase();
+            if (label === 'aksi' || label === 'hapus' || !label) return;
+            th.classList.add('sortable-th');
+            th.setAttribute('data-sort-col', String(cIdx));
+            th.setAttribute('data-sort-key', key);
+            th.title = 'Klik untuk mengurutkan';
+            let ind = th.querySelector('.sort-ind');
+            if (!ind) {
+              ind = document.createElement('span');
+              ind.className = 'sort-ind';
+              th.appendChild(ind);
+            }
+            if (saved && saved.col === cIdx) {
+              th.classList.add('sort-active');
+              ind.textContent = saved.dir === 'asc' ? '▲' : '▼';
+            } else {
+              th.classList.remove('sort-active');
+              ind.textContent = '↕';
+            }
+          });
+          if (saved && typeof saved.col === 'number') {
+            applyTableSort(table, saved.col, saved.dir);
+          }
+        });
+      }
 
       // Boot
       checkUrlEmbeddedSync();
